@@ -78,3 +78,4 @@ StudyFriend / rag / agent/quiz / voice / websearch
 |:---|:---|
 | [亮点.md](./亮点.md) | 简历索引 → `stage/03-resume.md` |
 | [loveapp/README.md](./loveapp/README.md) | 历史学习代码 |
+| [learning/mcp-image-search.md](./learning/mcp-image-search.md) | MCP 图搜练手（独立仓库） |
