@@ -1,5 +1,7 @@
 # Streaming Voice Architecture
 
+> **状态：🟡 Phase 1（后端）** | **Agent**：实施语音相关改动前必读。范围与待办见 [stage/10-流式语音模块.md](./stage/10-流式语音模块.md)。
+
 ## Overview
 
 This repository now has an initial voice module that keeps text and audio as two coordinated but separately resilient transports.
@@ -116,7 +118,7 @@ Transport state is local and minimal:
 
 ## Recommended next implementation step
 
-The implementation checklist and concrete change plan now lives in `docs/streaming-voice-tts-streaming-fix-plan.md`.
+TTS fix-plan（已实施并归档）见 `docs/stage/archive/streaming-voice-tts-streaming-fix-plan.md`；活跃索引见 `docs/stage/10-流式语音模块.md`。
 
 Complete the Aliyun provider adapters behind the already-stable interfaces:
 

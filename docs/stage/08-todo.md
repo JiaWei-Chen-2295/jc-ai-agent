@@ -1,67 +1,65 @@
-# 出现的问题
+# 问题与待办（Backlog）
 
-> 规划日期：2026-03-30
+> 规划日期：2026-03-30 | 最后同步：2026-05-21
+>
+> **Agent**：任务入口见根目录 [AGENTS.md](../../AGENTS.md)；全局状态见 [docs/README.md](../README.md)。勿重复已实现项。
 
-[X] 1. 系统的 fallback decision 不会告知大模型 仅仅给前端
-[X] 2. 前端出了返回用户的回答并不能左右模型的输出
-[X] 3. 向量检索失败会返回空集合 此时不会生成有效的题目 用户体验非常低
+---
 
-当前 agent 的问题在于：
-> 例子: 问题在处理复杂问题时，忽略边缘部分有时可以简化计算而不显著影响结果。 
-以上的问题出自的资料是关于计算机网络的 不是关于这个问题的 
-> 事实上 问题来自于召回有效的信息过少 从而让 Agent 自己生成了概念题目
+## 已解决
+
+- [x] **1.** 系统的 fallback decision 不会告知大模型，仅给前端 → 见 `DecisionEngine`、`QuizReActAgent`
+- [x] **2.** 前端返回的用户回答无法影响模型输出 → 会话/答题上下文已修复
+- [x] **3.** 向量检索失败返回空集合导致无效出题 → `QuizGeneratorTool` 多层降级
+- [x] **4.** 新增混合检索（RAG + 关键词）→ [archive/04-混合检索ES迁移规划.md](./archive/04-混合检索ES迁移规划.md)（✅ 已归档）
+
+### 历史问题记录（召回过少导致偏题）
+
+> 例：题目涉及「边缘部分」，召回资料来自计算机网络而非当前知识点。  
+> 根因：有效召回过少，Agent 自行生成概念题。
 
 ```bash
-2026-03-09T19:45:43.293+08:00  INFO 40840 --- [jc-ai-agent-backend] [nio-8525-exec-7] f.j.j.a.quiz.tools.QuizGeneratorTool     : 生成题目: topic=边缘部分, count=3, difficulty=MEDIUM
-2026-03-09T19:45:43.293+08:00  WARN 40840 --- [jc-ai-agent-backend] [nio-8525-exec-7] f.j.j.a.quiz.tools.QuizGeneratorTool     : 向量检索失败: 租户未选择
-2026-03-09T19:45:43.294+08:00  INFO 40840 --- c'l[jc-ai-agent-backend] [nio-8525-exec-7] f.j.j.a.quiz.tools.QuizGeneratorTool     : 向量检索无结果，尝试基于文档元信息生成题目
+# 2026-03-09 日志摘录
+QuizGeneratorTool : 生成题目: topic=边缘部分
+QuizGeneratorTool : 向量检索失败: 租户未选择
+QuizGeneratorTool : 向量检索无结果，尝试基于文档元信息生成题目
 ```
 
-[]新增混合检索 即为 RAG + 关键词检索
+---
 
-elasticsearch 采取 chunk + overlap 策略 
+## 待办
+
+### [ ] ES 分块 + overlap 策略
+
+规划示例（字符级，待与现有 Token 分块对齐）：
 
 ```
 chunk1: 0-300
-chunk2: 250-550
+chunk2: 250-550   # overlap = 50
 chunk3: 500-800
----------------
-overlap = 50
 ```
 
+**当前实现**：`TikaDocumentParser` / `PdfDocumentParser` 使用 `TokenTextSplitter`，`chunkSize=800`、`minChunkSizeChars=350`，**无 overlap**。
 
+**代码锚点**：`rag/infrastructure/parser/TikaDocumentParser.java`
 
-[]实现模型的路由
+---
 
+### [ ] 模型路由
 
+按场景/成本/延迟自动选择模型（非会话级手动切换）。
 
+**已有**：`ChatModelRegistry`、会话 `modelId` 选择。  
+**缺失**：路由策略与规则引擎。
 
-[] # Task: Design & Implement a Modular Streaming Voice Module
+**代码锚点**：`app/ChatModelRegistry.java`、`controller/AiModelController.java`
 
-## Context
-I need a standalone, pluggable module for real-time streaming voice interaction. The goal is to create a reusable package that can be easily integrated into different frontend projects later.
+---
 
-## Technical Stack & Requirements
-1. **Dual Stream Architecture**:
-   - **Text**: Receive via **SSE** (Server-Sent Events) for real-time text display.
-   - **Audio**: Receive via **WebSocket** (binary chunks) for low-latency audio playback.
-2. **Frontend Playback Engine**:
-   - Use the **MediaSource Extensions (MSE)** API.
-   - Dynamically append incoming audio chunks to a `SourceBuffer` for seamless, continuous playback.
-3. **Modularity & Reusability**:
-   - The code better be framework-agnostic.
-   - Expose clean public APIs (e.g., `start()`, `stop()`, `onText()`, `onError()`).
-   - Ensure proper lifecycle management (cleanup listeners, close connections, clear buffers) to prevent memory leaks.
-   - Handle edge cases: network reconnection, buffer underflow/overflow, and codec compatibility.
+### [ ] 流式语音（后端 + 前端 SDK）
 
-## Output Expectations
-- Provide a high-level architecture overview explaining how SSE and WS streams are synchronized or managed independently.
-- Write the core TypeScript implementation focusing on the `StreamingVoiceManager` class.
-- Include comments explaining critical MSE handling logic (e.g., `sourceopen`, `updateend` events).
-- Keep the SDK structure modular so I can easily extract this into an npm package later.
+详情见 **[10-流式语音模块.md](./10-流式语音模块.md)**（含前端 MSE/SSE/WS 需求与后端 Phase 1 状态）。
 
-Please think step-by-step about the best way to manage the async nature of both streams and the stateful nature of MediaSource before writing the code.
-
-FEEL FREE TO ASK ME ANY THING !!!
-FEEL FREE TO ASK ME ANY THING !!!
-FEEL FREE TO ASK ME ANY THING !!!
+- 后端：`voice/`、`docs/streaming-voice-architecture.md`
+- TTS 修复：✅ 已实施（`cc76742`，考古见 [archive/streaming-voice-tts-streaming-fix-plan.md](./archive/streaming-voice-tts-streaming-fix-plan.md)）
+- 前端 SDK：⏳ 未在本仓库

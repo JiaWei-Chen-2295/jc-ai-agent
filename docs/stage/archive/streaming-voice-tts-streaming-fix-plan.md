@@ -1,8 +1,9 @@
 # 语音流式输出（TTS byte[] chunk 推送）纠错与重构方案
 
+> **状态：✅ 已实施 · 已归档**（`cc76742`）| **Agent：默认勿读全文**。摘要见 [10-流式语音模块.md](../10-流式语音模块.md)。
+
 > 关联提交：`d34b9ea feat(voice): add backend voice ASR/TTS streaming pipeline`
-> 关联架构：`docs/streaming-voice-architecture.md`
-> 状态：方案已确认（仅文档，未改代码），待按本方案实施
+> 关联架构：[streaming-voice-architecture.md](../../streaming-voice-architecture.md)
 > 决策点：双向流式（LLM 边出文本边送 TTS）+ 默认 `MP3_22050HZ_MONO_256KBPS` + 旧测试先 `@Disabled`
 
 ---

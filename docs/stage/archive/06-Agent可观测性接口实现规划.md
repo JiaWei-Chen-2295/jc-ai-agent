@@ -1,5 +1,7 @@
 # Agent 可观测性接口实现规划
 
+> **状态：✅ 已完成 · 已归档** | **Agent：默认勿读**。接口见 `AgentObservabilityController`。
+
 > 规划日期：2026-03-29
 
 ## 背景

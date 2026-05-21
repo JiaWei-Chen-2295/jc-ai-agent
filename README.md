@@ -1,5 +1,7 @@
 # AI 智能体练手项目
 
+> **文档**：人类读 [docs/README.md](docs/README.md)；**Coding Agent 请先读 [AGENTS.md](AGENTS.md)**。
+
 ## 服务器部署
 
 ### 环境依赖
@@ -65,7 +67,7 @@ java $JAVA_OPTS -jar target/jc-ai-agent-backend-0.0.1-SNAPSHOT.jar
 - OpenAPI: `http://localhost:8525/api/v3/api-docs`
 
 ## 用户头像（OSS 前端直传）
-- 设计与对接说明：`docs/stage/02-用户头像-OSS前端直传.md`
+- 头像 OSS 直传（已归档）：`docs/stage/archive/02-用户头像-OSS前端直传.md`
 
 ## StudyFriend 联网搜索前端对接
 - 对接文档：`docs/stage/09-StudyFriend联网搜索前端对接文档.md`
