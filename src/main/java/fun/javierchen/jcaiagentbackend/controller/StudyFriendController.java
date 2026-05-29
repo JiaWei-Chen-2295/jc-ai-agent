@@ -5,6 +5,7 @@ import fun.javierchen.jcaiagentbackend.app.StudyFriend;
 import fun.javierchen.jcaiagentbackend.app.StudyFriendChatResult;
 import fun.javierchen.jcaiagentbackend.app.StudyFriendSourcePayload;
 import fun.javierchen.jcaiagentbackend.agent.service.StudyFriendAgentEventStreamService;
+import fun.javierchen.jcaiagentbackend.metrics.AgentMetrics;
 import fun.javierchen.jcaiagentbackend.common.BaseResponse;
 import fun.javierchen.jcaiagentbackend.common.ErrorCode;
 import fun.javierchen.jcaiagentbackend.common.ResultUtils;
@@ -52,6 +53,9 @@ public class StudyFriendController {
 
     @Resource
     private StudyFriendAgentEventStreamService studyFriendAgentEventStreamService;
+
+    @Resource
+    private AgentMetrics agentMetrics;
 
     @PostMapping(value = "/session", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Create chat session", description = "Create a StudyFriend chat session and return chatId.")
@@ -254,6 +258,7 @@ public class StudyFriendController {
         studyFriendChatService.appendUserMessage(chatId, tenantId, loginUser.getId(), chatMessage, messageId);
         String modelId = session.getModelId();
         boolean effectiveWebSearchEnabled = studyFriend.resolveWebSearchEnabled(webSearchEnabled);
+        agentMetrics.recordStreamRequest();
         var streamResult = studyFriend.doChatWithRAGStreamTool(chatMessage, chatId, tenantId, modelId, effectiveWebSearchEnabled);
         // SSE 流默认超时 3 分钟
         SseEmitter sseEmitter = new SseEmitter(3 * 60 * 1000L);

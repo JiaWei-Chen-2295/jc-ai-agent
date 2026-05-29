@@ -23,6 +23,18 @@ spring:
         request-timeout: 60s
         streamable-http:
           connections: {}
+    # 可观测性配置
+    chat:
+      client:
+        observations:
+          log-prompt: false
+          log-completion: false
+      observations:
+        log-prompt: false
+        log-completion: false
+    tools:
+      observations:
+        include-content: false
 
 
   datasource:
@@ -124,6 +136,32 @@ storage:
     sign-read-url: ${JC_OSS_SIGN_READ_URL:false}
     # 读取签名 URL 有效期（秒）
     read-url-expire-seconds: ${JC_OSS_READ_URL_EXPIRE_SECONDS:3600}
+# Actuator + Prometheus + Micrometer
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: when_authorized
+    prometheus:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        agent.execution: true
+        agent.rag.retrieval: true
+      percentiles:
+        agent.execution: 0.5,0.95,0.99
+        agent.rag.retrieval: 0.5,0.95,0.99
+  tracing:
+    sampling:
+      probability: 0.1
+
 # springdoc-openapi项目配置
 springdoc:
   swagger-ui:

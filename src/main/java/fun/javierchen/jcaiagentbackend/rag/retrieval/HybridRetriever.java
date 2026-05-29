@@ -1,16 +1,17 @@
 package fun.javierchen.jcaiagentbackend.rag.retrieval;
 
 import fun.javierchen.jcaiagentbackend.common.TenantContextHolder;
+import fun.javierchen.jcaiagentbackend.metrics.AgentMetrics;
 import fun.javierchen.jcaiagentbackend.rag.elasticsearch.service.EsKeywordSearchService;
 import fun.javierchen.jcaiagentbackend.rag.observability.RagRetrievalTrace;
 import fun.javierchen.jcaiagentbackend.rag.observability.RagTraceStore;
 import fun.javierchen.jcaiagentbackend.utils.VectorStoreFilterUtils;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.filter.Filter;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -19,12 +20,25 @@ import java.util.concurrent.CompletableFuture;
 
 @Service
 @Slf4j
-@RequiredArgsConstructor
 public class HybridRetriever {
 
     private final VectorStore studyFriendPGvectorStore;
     private final EsKeywordSearchService esKeywordSearchService;
     private final RagTraceStore ragTraceStore;
+    private final AgentMetrics agentMetrics;
+
+    public HybridRetriever(VectorStore studyFriendPGvectorStore,
+                           RagTraceStore ragTraceStore,
+                           AgentMetrics agentMetrics,
+                           @Autowired(required = false) EsKeywordSearchService esKeywordSearchService) {
+        this.studyFriendPGvectorStore = studyFriendPGvectorStore;
+        this.ragTraceStore = ragTraceStore;
+        this.agentMetrics = agentMetrics;
+        this.esKeywordSearchService = esKeywordSearchService;
+        if (this.esKeywordSearchService == null) {
+            log.info("EsKeywordSearchService 不可用，混合检索将降级为纯向量检索");
+        }
+    }
 
     @Value("${jc-ai-agent.rag.hybrid-search.enabled:true}")
     private boolean hybridSearchEnabled;
@@ -53,12 +67,14 @@ public class HybridRetriever {
                 rrfK
         );
 
-        if (!hybridSearchEnabled) {
+        if (!hybridSearchEnabled || esKeywordSearchService == null) {
             List<Document> vectorOnly = vectorSearch(request);
             long vectorLatencyMs = (System.nanoTime() - totalStart) / 1_000_000;
             ragTraceStore.recordVectorDocs(trace.getTraceId(), vectorOnly, vectorLatencyMs);
             ragTraceStore.markDegraded(trace.getTraceId(), "hybrid-search disabled");
             ragTraceStore.finish(trace.getTraceId(), vectorLatencyMs);
+            agentMetrics.recordRagRetrieval(vectorLatencyMs);
+            agentMetrics.recordRagDegraded();
             return vectorOnly;
         }
 
@@ -77,6 +93,7 @@ public class HybridRetriever {
                 log.warn("ES 检索失败，降级为纯向量检索: {}", e.getMessage());
                 ragTraceStore.markDegraded(trace.getTraceId(), e.getMessage());
                 ragTraceStore.recordEsDocs(trace.getTraceId(), List.of(), (System.nanoTime() - start) / 1_000_000);
+                agentMetrics.recordRagDegraded();
                 return List.of();
             }
         });
@@ -87,7 +104,9 @@ public class HybridRetriever {
         List<Document> keywordResults = keywordFuture.join();
         if (keywordResults.isEmpty()) {
             ragTraceStore.markDegraded(trace.getTraceId(), "es result empty or failed");
-            ragTraceStore.finish(trace.getTraceId(), (System.nanoTime() - totalStart) / 1_000_000);
+            long totalMs = (System.nanoTime() - totalStart) / 1_000_000;
+            ragTraceStore.finish(trace.getTraceId(), totalMs);
+            agentMetrics.recordRagRetrieval(totalMs);
             return vectorResults;
         }
         if (vectorResults.isEmpty()) {
@@ -98,7 +117,9 @@ public class HybridRetriever {
         long mergeStart = System.nanoTime();
         List<Document> merged = RRFMerger.merge(List.of(vectorResults, keywordResults), request.getTopK(), rrfK);
         ragTraceStore.recordMergedDocs(trace.getTraceId(), merged, (System.nanoTime() - mergeStart) / 1_000_000);
-        ragTraceStore.finish(trace.getTraceId(), (System.nanoTime() - totalStart) / 1_000_000);
+        long totalMs = (System.nanoTime() - totalStart) / 1_000_000;
+        ragTraceStore.finish(trace.getTraceId(), totalMs);
+        agentMetrics.recordRagRetrieval(totalMs);
         return merged;
     }
 

@@ -2,6 +2,7 @@ package fun.javierchen.jcaiagentbackend.agent.service;
 
 import fun.javierchen.jcaiagentbackend.agent.adapter.AgentEventDisplayAdapter;
 import fun.javierchen.jcaiagentbackend.agent.display.DisplayEvent;
+import fun.javierchen.jcaiagentbackend.metrics.AgentMetrics;
 import fun.javierchen.jcaiagentbackend.agent.display.DisplayFormats;
 import fun.javierchen.jcaiagentbackend.agent.display.DisplayStages;
 import fun.javierchen.jcaiagentbackend.agent.event.AgentEvent;
@@ -45,13 +46,16 @@ public class StudyFriendAgentEventStreamService {
     private final StudyFriend studyFriend;
     private final AgentEventDisplayAdapter adapter;
     private final StudyFriendChatService chatService;
+    private final AgentMetrics agentMetrics;
 
     public StudyFriendAgentEventStreamService(StudyFriend studyFriend,
                                               AgentEventDisplayAdapter adapter,
-                                              StudyFriendChatService chatService) {
+                                              StudyFriendChatService chatService,
+                                              AgentMetrics agentMetrics) {
         this.studyFriend = studyFriend;
         this.adapter = adapter;
         this.chatService = chatService;
+        this.agentMetrics = agentMetrics;
     }
 
     /**
@@ -66,6 +70,7 @@ public class StudyFriendAgentEventStreamService {
         AtomicReference<Disposable> streamRef = new AtomicReference<Disposable>();
         AtomicReference<Disposable> initialTimeoutRef = new AtomicReference<Disposable>();
         AtomicReference<Disposable> fallbackCallRef = new AtomicReference<Disposable>();
+        agentMetrics.recordStreamRequest();
         sendEvent(emitter, buildEvent(AgentEventTypes.THINKING_START, AgentEventStage.THINKING, null, chatId));
         sendEvent(emitter, buildEvent(AgentEventTypes.OUTPUT_START, AgentEventStage.OUTPUT, null, chatId));
         Flux<String> stream = enableTool
@@ -193,6 +198,7 @@ public class StudyFriendAgentEventStreamService {
         if (!state.compareAndSet(StreamState.NEW, StreamState.FALLBACK)) {
             return;
         }
+        agentMetrics.recordStreamFallback();
         Disposable fallbackCall = Mono.fromCallable(() -> safeSyncReply(chatMessage, chatId, enableTool, tenantId, modelId))
                  .subscribeOn(Schedulers.boundedElastic())
                  .subscribe(content -> {

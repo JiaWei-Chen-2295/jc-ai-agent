@@ -1,5 +1,6 @@
 package fun.javierchen.jcaiagentbackend.agent.quiz.core;
 
+import fun.javierchen.jcaiagentbackend.metrics.AgentMetrics;
 import fun.javierchen.jcaiagentbackend.model.entity.enums.AgentPhase;
 import fun.javierchen.jcaiagentbackend.model.entity.quiz.AgentExecutionLog;
 import fun.javierchen.jcaiagentbackend.model.entity.quiz.QuizSession;
@@ -34,13 +35,20 @@ public abstract class AbstractReActAgent implements BaseAgent {
      */
     protected final AgentExecutionLogRepository logRepository;
 
-    protected AbstractReActAgent(AgentExecutionLogRepository logRepository) {
-        this(logRepository, 10, 3);
+    /**
+     * Agent 业务指标
+     */
+    protected final AgentMetrics agentMetrics;
+
+    protected AbstractReActAgent(AgentExecutionLogRepository logRepository,
+            AgentMetrics agentMetrics) {
+        this(logRepository, agentMetrics, 10, 3);
     }
 
     protected AbstractReActAgent(AgentExecutionLogRepository logRepository,
-            int maxIterations, int repeatThreshold) {
+            AgentMetrics agentMetrics, int maxIterations, int repeatThreshold) {
         this.logRepository = logRepository;
+        this.agentMetrics = agentMetrics;
         this.maxIterations = maxIterations;
         this.repeatThreshold = repeatThreshold;
     }
@@ -51,6 +59,7 @@ public abstract class AbstractReActAgent implements BaseAgent {
 
         // 加载或初始化状态
         AgentState state = loadState(context);
+        long startTime = System.currentTimeMillis();
 
         try {
             // ReAct 循环
@@ -72,6 +81,9 @@ public abstract class AbstractReActAgent implements BaseAgent {
                 // 检查是否需要降级
                 if (decision.getType() == AgentDecision.DecisionType.FALLBACK) {
                     log.warn("Agent 触发降级: {}", decision.getReasoning());
+                    if (agentMetrics != null) {
+                        agentMetrics.recordFallback("decision_fallback");
+                    }
                     return handleFallback(context, state);
                 }
 
@@ -93,6 +105,9 @@ public abstract class AbstractReActAgent implements BaseAgent {
                 if (isStuck(state, decision)) {
                     log.warn("检测到死循环，触发降级处理");
                     state.markAsStuck("检测到重复动作或无进展");
+                    if (agentMetrics != null) {
+                        agentMetrics.recordDeadlock();
+                    }
                     return handleDeadlock(context, state);
                 }
             }
@@ -101,6 +116,9 @@ public abstract class AbstractReActAgent implements BaseAgent {
             if (!state.isGoalAchieved()) {
                 log.warn("达到最大迭代次数 {}，强制结束", maxIterations);
                 state.markAsStuck("达到最大迭代次数");
+                if (agentMetrics != null) {
+                    agentMetrics.recordFallback("max_iterations");
+                }
             }
 
             return buildResponse(state);
@@ -109,6 +127,12 @@ public abstract class AbstractReActAgent implements BaseAgent {
             state.setErrorMessage(e.getMessage());
             return AgentResponse.error("Agent 执行失败: " + e.getMessage());
         } finally {
+            // 记录执行耗时和迭代次数
+            if (agentMetrics != null) {
+                long durationMs = System.currentTimeMillis() - startTime;
+                agentMetrics.recordExecution(durationMs);
+                agentMetrics.recordSessionIterations(state.getIteration());
+            }
             // 保存状态
             saveState(context, state);
         }

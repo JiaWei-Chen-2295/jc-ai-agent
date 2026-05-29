@@ -5,6 +5,7 @@ import fun.javierchen.jcaiagentbackend.config.ApiKeyEncryptor;
 import fun.javierchen.jcaiagentbackend.exception.BusinessException;
 import fun.javierchen.jcaiagentbackend.model.entity.AiModelConfig;
 import fun.javierchen.jcaiagentbackend.repository.AiModelConfigRepository;
+import io.micrometer.observation.ObservationRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.openai.OpenAiChatModel;
@@ -36,6 +37,7 @@ public class ChatModelRegistry {
     private final ChatModel dashscopeChatModel;
     private final AiModelConfigRepository modelConfigRepo;
     private final ApiKeyEncryptor apiKeyEncryptor;
+    private final ObservationRegistry observationRegistry;
 
     /** modelId -> ChatModel 实例缓存（线程安全） */
     private final ConcurrentHashMap<String, ChatModel> modelCache = new ConcurrentHashMap<>();
@@ -46,10 +48,12 @@ public class ChatModelRegistry {
     public ChatModelRegistry(
             @Qualifier("dashScopeChatModel") ChatModel dashscopeChatModel,
             AiModelConfigRepository modelConfigRepo,
-            ApiKeyEncryptor apiKeyEncryptor) {
+            ApiKeyEncryptor apiKeyEncryptor,
+            ObservationRegistry observationRegistry) {
         this.dashscopeChatModel = dashscopeChatModel;
         this.modelConfigRepo = modelConfigRepo;
         this.apiKeyEncryptor = apiKeyEncryptor;
+        this.observationRegistry = observationRegistry;
     }
 
     /**
@@ -143,6 +147,7 @@ public class ChatModelRegistry {
         return OpenAiChatModel.builder()
                 .openAiApi(openAiApi)
                 .defaultOptions(options)
+                .observationRegistry(observationRegistry)
                 .build();
     }
 }

@@ -3,6 +3,7 @@ package fun.javierchen.jcaiagentbackend.agent.quiz;
 import fun.javierchen.jcaiagentbackend.agent.quiz.core.*;
 import fun.javierchen.jcaiagentbackend.agent.quiz.decision.DecisionEngine;
 import fun.javierchen.jcaiagentbackend.agent.quiz.tools.*;
+import fun.javierchen.jcaiagentbackend.metrics.AgentMetrics;
 import fun.javierchen.jcaiagentbackend.repository.AgentExecutionLogRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -25,12 +26,13 @@ public class QuizReActAgent extends AbstractReActAgent {
     private final Map<String, AgentTool> toolMap;
 
     public QuizReActAgent(AgentExecutionLogRepository logRepository,
+            AgentMetrics agentMetrics,
             DecisionEngine decisionEngine,
             QuizGeneratorTool quizGeneratorTool,
             KnowledgeRetrieverTool knowledgeRetrieverTool,
             UserAnalyzerTool userAnalyzerTool,
             AnswerEvaluatorTool answerEvaluatorTool) {
-        super(logRepository);
+        super(logRepository, agentMetrics);
         this.decisionEngine = decisionEngine;
 
         // 注册工具
