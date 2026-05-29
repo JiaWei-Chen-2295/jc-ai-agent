@@ -6,11 +6,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
 @RequiredArgsConstructor
+@ConditionalOnProperty(name = "jc-ai-agent.rag.hybrid-search.enabled", havingValue = "true", matchIfMissing = true)
 public class EsDocumentSyncStartupRunner implements ApplicationRunner {
 
     private final PgToEsSyncService pgToEsSyncService;
