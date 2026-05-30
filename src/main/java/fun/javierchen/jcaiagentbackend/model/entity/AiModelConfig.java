@@ -68,6 +68,13 @@ public class AiModelConfig {
     private String completionsPath;
 
     /**
+     * 可选 API Key 环境变量名。优先级高于 api_key_enc，便于生产环境通过密钥平台注入。
+     */
+    @Column(name = "api_key_env", length = 128)
+    @Schema(description = "API Key 环境变量名")
+    private String apiKeyEnv;
+
+    /**
      * AES-256-GCM 加密的 API Key；DashScope 原生模型由环境变量管理，可为 null
      */
     @Column(name = "api_key_enc", length = 1024)

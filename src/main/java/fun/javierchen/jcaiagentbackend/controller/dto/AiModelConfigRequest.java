@@ -33,6 +33,9 @@ public class AiModelConfigRequest {
     @Schema(description = "明文 API Key（创建时必填；更新时留空则保留原值）")
     private String apiKeyPlain;
 
+    @Schema(description = "API Key 环境变量名（优先于加密密钥）", example = "DEEPSEEK_API_KEY")
+    private String apiKeyEnv;
+
     @Schema(description = "最大输出 token 数")
     private Integer maxTokens;
 

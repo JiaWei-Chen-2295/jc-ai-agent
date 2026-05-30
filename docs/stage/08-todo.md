@@ -49,10 +49,11 @@ chunk3: 500-800
 
 按场景/成本/延迟自动选择模型（非会话级手动切换）。
 
-**已有**：`ChatModelRegistry`、会话 `modelId` 选择。  
-**缺失**：路由策略与规则引擎。
+**已有**：`ChatModelRegistry`、会话 `modelId` 选择、`AiClientFactory` 场景入口。
+**进行中规划**：[12-AI模型配置DB与YAML混合规划.md](./12-AI模型配置DB与YAML混合规划.md)。
+**缺失**：DB + YAML 混合 catalog 恢复、热更新、后续路由策略与规则引擎。
 
-**代码锚点**：`app/ChatModelRegistry.java`、`controller/AiModelController.java`
+**代码锚点**：`app/AiModelCatalog.java`、`app/ChatModelRegistry.java`、`controller/AiModelController.java`
 
 ---
 

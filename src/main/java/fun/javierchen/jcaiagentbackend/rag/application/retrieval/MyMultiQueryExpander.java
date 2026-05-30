@@ -1,12 +1,14 @@
 package fun.javierchen.jcaiagentbackend.rag.application.retrieval;
 
+import fun.javierchen.jcaiagentbackend.app.AiClientFactory;
+import fun.javierchen.jcaiagentbackend.app.AiScenes;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.rag.Query;
 import org.springframework.ai.rag.preretrieval.query.expansion.MultiQueryExpander;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 多查询扩展
@@ -16,8 +18,8 @@ public class MyMultiQueryExpander {
 
     private final ChatClient.Builder chatClientBuilder;
 
-    public MyMultiQueryExpander(ChatModel dashscopeChatModel) {
-        chatClientBuilder = ChatClient.builder(dashscopeChatModel);
+    public MyMultiQueryExpander(AiClientFactory aiClientFactory) {
+        chatClientBuilder = aiClientFactory.builder(AiScenes.RAG_MULTI_QUERY_EXPAND, null, Map.of());
     }
 
     public List<Query> expand(Query singleQuery) {

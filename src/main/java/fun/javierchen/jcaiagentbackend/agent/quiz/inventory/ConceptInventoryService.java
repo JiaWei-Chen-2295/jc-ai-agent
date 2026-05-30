@@ -1,13 +1,14 @@
 package fun.javierchen.jcaiagentbackend.agent.quiz.inventory;
 
 import fun.javierchen.jcaiagentbackend.agent.quiz.cache.QuizRedisService;
+import fun.javierchen.jcaiagentbackend.app.AiClientFactory;
+import fun.javierchen.jcaiagentbackend.app.AiScenes;
 import fun.javierchen.jcaiagentbackend.rag.config.VectorStoreService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.document.Document;
 import org.springframework.stereotype.Service;
 
@@ -25,7 +26,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ConceptInventoryService {
 
-    private final ChatClient.Builder chatClientBuilder;
+    private final AiClientFactory aiClientFactory;
     private final VectorStoreService vectorStoreService;
     private final QuizRedisService quizRedisService;
 
@@ -132,29 +133,11 @@ public class ConceptInventoryService {
                 ? documentContent.substring(0, 8000) + "\n...(内容已截断)"
                 : documentContent;
 
-        String prompt = String.format("""
-                请从以下学习材料中提取所有核心知识点/概念。
-
-                要求：
-                1. 每个概念用简洁的中文名称表示（2-10个字）
-                2. 概念应该是可以独立出题考察的知识单元
-                3. 不要重复，不要过于笼统（如"编程"）
-                4. 返回 JSON 数组格式
-
-                ## 学习材料
-                %s
-
-                ## 输出格式
-                请直接返回 JSON 数组，不要包含其他文字：
-                ```json
-                ["概念1", "概念2", "概念3", ...]
-                ```
-                """, truncated);
+        String prompt = aiClientFactory.renderUserPrompt(AiScenes.QUIZ_CONCEPT_EXTRACT,
+                Map.of("document_content", truncated));
 
         try {
-            ChatClient chatClient = chatClientBuilder
-                    .defaultOptions(ChatOptions.builder().build())
-                    .build();
+            ChatClient chatClient = aiClientFactory.chatClient(AiScenes.QUIZ_CONCEPT_EXTRACT);
 
             String response = chatClient.prompt()
                     .user(prompt)

@@ -3,8 +3,6 @@ package fun.javierchen.jcaiagentbackend.app;
 import fun.javierchen.jcaiagentbackend.common.ErrorCode;
 import fun.javierchen.jcaiagentbackend.config.ApiKeyEncryptor;
 import fun.javierchen.jcaiagentbackend.exception.BusinessException;
-import fun.javierchen.jcaiagentbackend.model.entity.AiModelConfig;
-import fun.javierchen.jcaiagentbackend.repository.AiModelConfigRepository;
 import io.micrometer.observation.ObservationRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ChatModel;
@@ -22,10 +20,10 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <ul>
  *   <li>DashScope 原生模型 —— 直接返回 Spring Boot 自动装配的 {@code dashscopeChatModel} Bean</li>
- *   <li>OpenAI 兼容模型（DeepSeek / GPT / Kimi / GLM 等）—— 根据数据库配置动态创建 {@link OpenAiChatModel}</li>
+ *   <li>OpenAI 兼容模型（DeepSeek / GPT / Kimi / GLM 等）—— 根据合并后的运行时目录动态创建 {@link OpenAiChatModel}</li>
  * </ul>
  *
- * 解析结果缓存在内存中；管理员更新模型配置后需调用 {@link #evict(String)} 清除对应缓存。
+ * 解析结果缓存在内存中；配置热更新后由事件监听清理对应缓存。
  */
 @Slf4j
 @Component
@@ -35,9 +33,9 @@ public class ChatModelRegistry {
     public static final String DEFAULT_MODEL_ID = "qwen3-max";
 
     private final ChatModel dashscopeChatModel;
-    private final AiModelConfigRepository modelConfigRepo;
-    private final ApiKeyEncryptor apiKeyEncryptor;
+    private final AiModelCatalog aiModelCatalog;
     private final ObservationRegistry observationRegistry;
+    private final ApiKeyEncryptor apiKeyEncryptor;
 
     /** modelId -> ChatModel 实例缓存（线程安全） */
     private final ConcurrentHashMap<String, ChatModel> modelCache = new ConcurrentHashMap<>();
@@ -47,13 +45,13 @@ public class ChatModelRegistry {
 
     public ChatModelRegistry(
             @Qualifier("dashScopeChatModel") ChatModel dashscopeChatModel,
-            AiModelConfigRepository modelConfigRepo,
-            ApiKeyEncryptor apiKeyEncryptor,
-            ObservationRegistry observationRegistry) {
+            AiModelCatalog aiModelCatalog,
+            ObservationRegistry observationRegistry,
+            ApiKeyEncryptor apiKeyEncryptor) {
         this.dashscopeChatModel = dashscopeChatModel;
-        this.modelConfigRepo = modelConfigRepo;
-        this.apiKeyEncryptor = apiKeyEncryptor;
+        this.aiModelCatalog = aiModelCatalog;
         this.observationRegistry = observationRegistry;
+        this.apiKeyEncryptor = apiKeyEncryptor;
     }
 
     /**
@@ -63,7 +61,7 @@ public class ChatModelRegistry {
      * @throws BusinessException 模型未启用或不存在时
      */
     public ChatModel resolve(String modelId) {
-        String id = StringUtils.hasText(modelId) ? modelId : DEFAULT_MODEL_ID;
+        String id = StringUtils.hasText(modelId) ? modelId : aiModelCatalog.defaultModelId();
         return modelCache.computeIfAbsent(id, this::createChatModel);
     }
 
@@ -88,66 +86,80 @@ public class ChatModelRegistry {
     // -------------------------------------------------------------------------
 
     private ChatModel createChatModel(String modelId) {
-        AiModelConfig config = modelConfigRepo.findByModelIdAndEnabled(modelId, Boolean.TRUE)
-                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_ERROR,
-                        "模型不可用或未启用: " + modelId));
+        AiModelDefinition config = aiModelCatalog.requireEnabledModel(modelId);
 
-        if ("dashscope".equalsIgnoreCase(config.getProvider())) {
+        if ("dashscope".equalsIgnoreCase(config.provider())) {
             // DashScope 原生：直接复用自动装配实例，API Key 由 application.yml 管理
             log.debug("ChatModelRegistry: resolving '{}' → native DashScope model", modelId);
             return dashscopeChatModel;
         }
 
         // OpenAI 兼容提供商：动态创建 OpenAiChatModel
-        return createOpenAiCompatibleModel(config);
+        return createOpenAiCompatibleModel(modelId, config);
     }
 
-    private ChatModel createOpenAiCompatibleModel(AiModelConfig config) {
-        if (!StringUtils.hasText(config.getBaseUrl())) {
+    private ChatModel createOpenAiCompatibleModel(String modelId, AiModelDefinition config) {
+        if (!StringUtils.hasText(config.baseUrl())) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR,
-                    "OpenAI 兼容模型缺少 base_url: " + config.getModelId());
+                    "OpenAI 兼容模型缺少 base_url: " + modelId);
         }
-        if (!StringUtils.hasText(config.getApiKeyEnc())) {
+        String apiKey = resolveApiKey(config);
+        if (!StringUtils.hasText(apiKey)) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR,
-                    "OpenAI 兼容模型缺少 API Key: " + config.getModelId());
+                    "OpenAI 兼容模型缺少 API Key: " + modelId);
         }
-
-        String decryptedKey = apiKeyEncryptor.decrypt(config.getApiKeyEnc());
 
         // 根据官方文档，使用 OpenAiApi.builder() 构建
         // baseUrl 不含版本路径（如 https://api.deepseek.com）
         // completionsPath 默认 /v1/chat/completions，智谱等非标准提供商可自定义（如 /v4/chat/completions）
         // 参考：https://docs.spring.io/spring-ai/reference/api/chat/openai-chat.html
-        String completionsPath = StringUtils.hasText(config.getCompletionsPath())
-                ? config.getCompletionsPath()
+        String completionsPath = StringUtils.hasText(config.completionsPath())
+                ? config.completionsPath()
                 : DEFAULT_COMPLETIONS_PATH;
 
         OpenAiApi openAiApi = OpenAiApi.builder()
-                .baseUrl(config.getBaseUrl())
-                .apiKey(decryptedKey)
+                .baseUrl(config.baseUrl())
+                .apiKey(apiKey)
                 .completionsPath(completionsPath)
                 .build();
 
-        double temperature = config.getTemperature() != null
-                ? config.getTemperature().doubleValue()
+        double temperature = config.temperature() != null
+                ? config.temperature()
                 : 0.7;
 
         OpenAiChatOptions.Builder optionsBuilder = OpenAiChatOptions.builder()
-                .model(config.getModelName())
+                .model(config.modelName())
                 .temperature(temperature);
 
-        if (config.getMaxTokens() != null) {
-            optionsBuilder.maxTokens(config.getMaxTokens());
+        if (config.maxTokens() != null) {
+            optionsBuilder.maxTokens(config.maxTokens());
         }
 
         OpenAiChatOptions options = optionsBuilder.build();
 
         log.info("ChatModelRegistry: creating OpenAI-compatible model '{}' provider='{}' baseUrl='{}' completionsPath='{}'",
-                config.getModelId(), config.getProvider(), config.getBaseUrl(), completionsPath);
+                modelId, config.provider(), config.baseUrl(), completionsPath);
         return OpenAiChatModel.builder()
                 .openAiApi(openAiApi)
                 .defaultOptions(options)
                 .observationRegistry(observationRegistry)
                 .build();
+    }
+
+    private String resolveApiKey(AiModelDefinition config) {
+        if (StringUtils.hasText(config.apiKeyEnv())) {
+            String envValue = System.getenv(config.apiKeyEnv());
+            if (StringUtils.hasText(envValue)) {
+                return envValue;
+            }
+            String propertyValue = System.getProperty(config.apiKeyEnv());
+            if (StringUtils.hasText(propertyValue)) {
+                return propertyValue;
+            }
+        }
+        if (StringUtils.hasText(config.apiKeyEnc())) {
+            return apiKeyEncryptor.decrypt(config.apiKeyEnc());
+        }
+        return null;
     }
 }

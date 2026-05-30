@@ -1,6 +1,8 @@
 package fun.javierchen.jcaiagentbackend.agent.quiz.tools;
 
 import fun.javierchen.jcaiagentbackend.agent.quiz.cache.QuizRedisService;
+import fun.javierchen.jcaiagentbackend.app.AiClientFactory;
+import fun.javierchen.jcaiagentbackend.app.AiScenes;
 import fun.javierchen.jcaiagentbackend.common.TenantContextHolder;
 import fun.javierchen.jcaiagentbackend.agent.quiz.core.ToolResult;
 import fun.javierchen.jcaiagentbackend.rag.retrieval.HybridRetriever;
@@ -12,7 +14,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.filter.Filter;
@@ -32,7 +33,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class QuizGeneratorTool implements AgentTool {
 
-    private final ChatClient.Builder chatClientBuilder;
+    private final AiClientFactory aiClientFactory;
     private final HybridRetriever hybridRetriever;
     private final StudyFriendDocumentRepository documentRepository;
     private final QuizRedisService quizRedisService;
@@ -99,15 +100,14 @@ public class QuizGeneratorTool implements AgentTool {
             }
 
             // 生成题目
+            String sceneKey = fallbackMode ? AiScenes.QUIZ_GENERATE_FALLBACK : AiScenes.QUIZ_GENERATE;
             String prompt = fallbackMode
                     ? buildFallbackPrompt(knowledgeContent, count, difficulty, depth, load, stability,
                             fallbackReason, recentResponses)
                     : buildPrompt(knowledgeContent, count, difficulty, depth, load, stability,
                             recentResponses, fallbackReason, knownConcepts);
 
-            ChatClient chatClient = chatClientBuilder
-                    .defaultOptions(ChatOptions.builder().build())
-                    .build();
+            ChatClient chatClient = aiClientFactory.chatClient(sceneKey);
             String response = chatClient.prompt()
                     .user(prompt)
                     .call()
@@ -240,67 +240,18 @@ public class QuizGeneratorTool implements AgentTool {
             conceptSection = "## 已知概念清单（related_concept 必须从以下列表中选取）\n"
                     + String.join("、", knownConcepts) + "\n\n";
         }
-        return String.format("""
-                你是一个智能测验助手，负责根据用户的知识库文档生成多元化的测验题目。
-
-                ## 当前用户状态
-                - 理解深度 (D): %d/100
-                - 认知负荷 (L): %d/100 (越低越好)
-                - 稳定性 (S): %d/100
-
-                ## 目标难度
-                %s
-
-                ## 建议题型
-                %s
-
-                %s\
-                %s\
-                %s\
-                ## 知识库内容
-                %s
-
-                ## 题目类型说明
-                请使用以下标准题目类型代码：
-                - SINGLE_CHOICE: 单选题（有多个选项，只有一个正确答案）
-                - MULTIPLE_CHOICE: 多选题（有多个选项，有多个正确答案）
-                - TRUE_FALSE: 判断题（判断对错）
-                - FILL_IN_THE_BLANK: 填空题（填写空白处内容，不需要 options）
-                - SHORT_ANSWER: 简答题（简短回答，不需要 options）
-                - EXPLANATION: 解释题（解释原理，不需要 options）
-
-                ## 输出格式
-                请生成 %d 道题目，使用 JSON 格式输出:
-                ```json
-                {
-                  "questions": [
-                    {
-                      "type": "SINGLE_CHOICE",
-                      "text": "题目内容",
-                      "options": ["选项A", "选项B", "选项C", "选项D"],
-                      "correct_answer": "正确答案",
-                      "related_concept": "关联知识点",
-                      "difficulty": "%s",
-                      "explanation": "答案解释"
-                    }
-                  ]
-                }
-                ```
-
-                注意:
-                1. 题目应紧密围绕知识库内容
-                2. type 必须使用上述标准代码（全大写下划线格式）
-                3. 单选题 correct_answer 为单个选项（如 "A"）
-                4. 多选题 correct_answer 为逗号分隔的选项（如 "A,B,D"）
-                5. 填空题、简答题、解释题不需要 options 字段
-                6. difficulty 必须是 EASY、MEDIUM 或 HARD 之一
-                7. 每道题要有明确的知识点关联
-                8. 要结合最近作答情况，避免重复问法，并针对用户的薄弱点出题
-                9. related_concept 必须使用已知概念清单中的名称（如果提供了概念清单）
-                """,
-                depth, load, stability, difficulty, questionTypes,
-                fallbackSection, recentResponsesSection, conceptSection,
-                knowledge, count, difficulty);
+        Map<String, Object> params = new HashMap<>();
+        params.put("depth", depth);
+        params.put("load", load);
+        params.put("stability", stability);
+        params.put("difficulty", difficulty);
+        params.put("question_types", questionTypes);
+        params.put("fallback_section", fallbackSection);
+        params.put("recent_responses_section", recentResponsesSection);
+        params.put("concept_section", conceptSection);
+        params.put("knowledge", knowledge);
+        params.put("count", count);
+        return aiClientFactory.renderUserPrompt(AiScenes.QUIZ_GENERATE, params);
     }
 
     /**
@@ -358,61 +309,17 @@ public class QuizGeneratorTool implements AgentTool {
                 ? "当前详细知识片段不可用，请生成更基础的过渡题目"
                 : fallbackReason;
 
-        return String.format("""
-                你是一个智能测验助手。用户的知识库正在索引中，暂时无法检索详细内容。
-                请根据用户学习资料的标题，生成一些概述性的入门题目，帮助用户了解这些主题的基础知识。
-
-                ## 当前用户状态
-                - 理解深度 (D): %d/100
-                - 认知负荷 (L): %d/100 (越低越好)
-                - 稳定性 (S): %d/100
-
-                ## 目标难度
-                %s
-
-                ## 建议题型
-                %s
-
-                ## 降级原因
-                %s
-
-                %s\
-                ## 用户学习资料
-                %s
-
-                ## 题目类型说明
-                请使用以下标准题目类型代码：
-                - SINGLE_CHOICE: 单选题
-                - TRUE_FALSE: 判断题
-                - SHORT_ANSWER: 简答题
-
-                ## 输出格式
-                请生成 %d 道概述性入门题目，使用 JSON 格式输出:
-                ```json
-                {
-                  "questions": [
-                    {
-                      "type": "SINGLE_CHOICE",
-                      "text": "题目内容",
-                      "options": ["选项A", "选项B", "选项C", "选项D"],
-                      "correct_answer": "正确答案",
-                      "related_concept": "关联知识点",
-                      "difficulty": "%s",
-                      "explanation": "答案解释"
-                    }
-                  ]
-                }
-                ```
-
-                注意:
-                1. 题目应为该主题的基础概念性题目
-                2. 难度适当降低，以入门级为主
-                3. related_concept 使用文档名称作为关联知识点
-                4. type 必须使用标准代码（全大写下划线格式）
-                5. 要避开用户刚刚已经答过的问法，并根据最近表现减轻负担
-                """,
-                depth, load, stability, difficulty, questionTypes, normalizedReason, recentResponsesSection,
-                documentMeta, count, difficulty);
+        Map<String, Object> params = new HashMap<>();
+        params.put("depth", depth);
+        params.put("load", load);
+        params.put("stability", stability);
+        params.put("difficulty", difficulty);
+        params.put("question_types", questionTypes);
+        params.put("fallback_reason", normalizedReason);
+        params.put("recent_responses_section", recentResponsesSection);
+        params.put("document_meta", documentMeta);
+        params.put("count", count);
+        return aiClientFactory.renderUserPrompt(AiScenes.QUIZ_GENERATE_FALLBACK, params);
     }
 
     /**

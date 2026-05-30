@@ -69,6 +69,78 @@ jc-ai-agent:
   api_key: ${JC_AI_AGENT_API_KEY}
   email_account: ${JC_AI_AGENT_EMAIL_USERNAME}
   email_password: ${JC_AI_AGENT_EMAIL_PASSWORD}
+  ai:
+    default-model-id: qwen3-max
+    models:
+      qwen3-max:
+        provider: dashscope
+        model-name: qwen3-max-2026-01-23
+        display-name: 通义千问3 Max
+        description: 阿里云百炼旗舰推理模型，擅长复杂任务
+        enabled: true
+        sort-order: 1
+        temperature: 0.7
+      deepseek-chat:
+        provider: deepseek
+        model-name: deepseek-chat
+        display-name: DeepSeek Chat
+        base-url: https://api.deepseek.com
+        api-key-env: DEEPSEEK_API_KEY
+        description: 强推理能力，高性价比
+        enabled: false
+        sort-order: 2
+        temperature: 0.7
+      gpt-4o:
+        provider: openai
+        model-name: gpt-4o
+        display-name: GPT-4o
+        base-url: https://api.openai.com
+        api-key-env: OPENAI_API_KEY
+        description: OpenAI 旗舰多模态模型
+        enabled: false
+        sort-order: 3
+        temperature: 0.7
+      kimi-chat:
+        provider: kimi
+        model-name: moonshot-v1-8k
+        display-name: Kimi Chat
+        base-url: https://api.moonshot.cn
+        api-key-env: MOONSHOT_API_KEY
+        description: Moonshot AI 长文本模型
+        enabled: false
+        sort-order: 4
+        temperature: 0.7
+    scenes:
+      "[study_friend.chat]":
+        model-id: qwen3-max
+        system-prompt: classpath:prompts/study-friend/system.st
+        user-prompt: classpath:prompts/study-friend/user-web-search.st
+        temperature: 0.7
+      "[quiz.generate]":
+        model-id: qwen3-max
+        user-prompt: classpath:prompts/quiz/generate.st
+        temperature: 0.3
+      "[quiz.generate.fallback]":
+        model-id: qwen3-max
+        user-prompt: classpath:prompts/quiz/generate-fallback.st
+        temperature: 0.3
+      "[quiz.evaluate]":
+        model-id: qwen3-max
+        user-prompt: classpath:prompts/quiz/evaluate.st
+        temperature: 0.0
+      "[quiz.concept_extract]":
+        model-id: qwen3-max
+        user-prompt: classpath:prompts/quiz/concept-extract.st
+        temperature: 0.0
+      "[rag.query_rewrite]":
+        model-id: qwen3-max
+        temperature: 0.0
+      "[rag.multi_query_expand]":
+        model-id: qwen3-max
+        temperature: 0.0
+      "[rag.keyword_enrich]":
+        model-id: qwen3-max
+        temperature: 0.0
   tenant:
     max-create-teams: 5
   rag:

@@ -34,6 +34,9 @@ public class AiModelVO {
     @Schema(description = "是否启用")
     private Boolean enabled;
 
+    @Schema(description = "配置来源：DB / YAML")
+    private String source;
+
     // 管理员视图额外字段
     @Schema(description = "API 实际模型名（管理员可见）")
     private String modelName;
@@ -43,6 +46,9 @@ public class AiModelVO {
 
     @Schema(description = "自定义 completions 路径（管理员可见）")
     private String completionsPath;
+
+    @Schema(description = "API Key 环境变量名（管理员可见）")
+    private String apiKeyEnv;
 
     @Schema(description = "API Key 脱敏展示（管理员可见）", example = "sk-***xxxx")
     private String apiKeyMasked;

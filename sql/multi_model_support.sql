@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS ai_model_config (
     display_name    VARCHAR(128)  NOT NULL,           -- 前端展示名
     base_url        VARCHAR(512)  NULL,               -- OpenAI 兼容端点；DashScope 原生可为空
     completions_path VARCHAR(256) NULL,              -- 自定义 completions 路径（如智谱 /v4/chat/completions）；为空用默认 /v1/chat/completions
+    api_key_env     VARCHAR(128)  NULL,               -- 可选 API Key 环境变量名，优先于 api_key_enc
     api_key_enc     VARCHAR(1024) NULL,               -- AES-256-GCM 加密的 API Key；DashScope 原生可留空
     max_tokens      INTEGER       NULL,               -- 模型最大输出 token
     temperature     DECIMAL(3,2)  DEFAULT 0.70,       -- 默认温度
@@ -47,3 +48,7 @@ ALTER TABLE chat_session
 -- 4. 已有数据库追加 completions_path 列（新建库已包含该列）
 ALTER TABLE ai_model_config
     ADD COLUMN IF NOT EXISTS completions_path VARCHAR(256) NULL;
+
+-- 5. 已有数据库追加 api_key_env 列，允许 DB 配置引用环境变量
+ALTER TABLE ai_model_config
+    ADD COLUMN IF NOT EXISTS api_key_env VARCHAR(128) NULL;

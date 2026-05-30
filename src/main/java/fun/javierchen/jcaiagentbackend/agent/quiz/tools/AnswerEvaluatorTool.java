@@ -3,6 +3,8 @@ package fun.javierchen.jcaiagentbackend.agent.quiz.tools;
 import fun.javierchen.jcaiagentbackend.agent.quiz.core.ToolResult;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import fun.javierchen.jcaiagentbackend.app.AiClientFactory;
+import fun.javierchen.jcaiagentbackend.app.AiScenes;
 import fun.javierchen.jcaiagentbackend.model.entity.enums.QuestionType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,7 +26,7 @@ import java.util.Map;
 public class AnswerEvaluatorTool implements AgentTool {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
-    private final ChatClient.Builder chatClientBuilder;
+    private final AiClientFactory aiClientFactory;
 
     private static final String TOOL_NAME = "AnswerEvaluator";
 
@@ -144,7 +146,7 @@ public class AnswerEvaluatorTool implements AgentTool {
             String prompt = buildEvaluationPrompt(questionText, correctAnswer, userAnswer,
                     responseTimeMs, avgResponseTimeMs);
 
-            ChatClient chatClient = chatClientBuilder.build();
+            ChatClient chatClient = aiClientFactory.chatClient(AiScenes.QUIZ_EVALUATE);
             String response = chatClient.prompt()
                     .user(prompt)
                     .call()
@@ -172,35 +174,13 @@ public class AnswerEvaluatorTool implements AgentTool {
      */
     private String buildEvaluationPrompt(String questionText, String correctAnswer,
             String userAnswer, int responseTimeMs, int avgResponseTimeMs) {
-        return String.format("""
-                你是一个智能评估助手，负责评估用户的答案并分析其认知状态。
-
-                ## 题目信息
-                - 题目: %s
-                - 正确答案: %s
-
-                ## 用户回答
-                - 答案: %s
-                - 响应时间: %d 毫秒
-                - 平均响应时间: %d 毫秒
-
-                ## 评估任务
-                请评估用户的回答，输出 JSON 格式:
-                ```json
-                {
-                  "is_correct": true/false,
-                  "score": 0-100,
-                  "depth_score": 0-100,
-                  "load_score": 0-100,
-                  "hesitation_detected": true/false,
-                  "confusion_detected": true/false,
-                  "feedback": "给用户的反馈",
-                  "concept_mastery": "MASTERED/PARTIAL/UNMASTERED"
-                }
-                ```
-                只返回 JSON，不要附加额外说明。评分必须基于用户真实答案，不能忽略用户输入。
-                """,
-                questionText, correctAnswer, userAnswer, responseTimeMs, avgResponseTimeMs);
+        Map<String, Object> params = new HashMap<>();
+        params.put("question_text", questionText);
+        params.put("correct_answer", correctAnswer);
+        params.put("user_answer", userAnswer);
+        params.put("response_time_ms", responseTimeMs);
+        params.put("avg_response_time_ms", avgResponseTimeMs);
+        return aiClientFactory.renderUserPrompt(AiScenes.QUIZ_EVALUATE, params);
     }
 
     /**

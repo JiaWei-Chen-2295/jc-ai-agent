@@ -3,6 +3,7 @@ package fun.javierchen.jcaiagentbackend.service.impl;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import fun.javierchen.jcaiagentbackend.app.StudyFriendSource;
+import fun.javierchen.jcaiagentbackend.app.AiScenes;
 import fun.javierchen.jcaiagentbackend.chat.model.entity.ChatMessage;
 import fun.javierchen.jcaiagentbackend.chat.model.entity.ChatSession;
 import fun.javierchen.jcaiagentbackend.chat.model.enums.ChatRole;
@@ -12,9 +13,7 @@ import fun.javierchen.jcaiagentbackend.controller.dto.ChatMessageListResponse;
 import fun.javierchen.jcaiagentbackend.controller.dto.ChatMessageVO;
 import fun.javierchen.jcaiagentbackend.controller.dto.ChatSessionListResponse;
 import fun.javierchen.jcaiagentbackend.controller.dto.ChatSessionVO;
-import fun.javierchen.jcaiagentbackend.app.ChatModelRegistry;
-import fun.javierchen.jcaiagentbackend.model.entity.AiModelConfig;
-import fun.javierchen.jcaiagentbackend.repository.AiModelConfigRepository;
+import fun.javierchen.jcaiagentbackend.app.AiModelCatalog;
 import fun.javierchen.jcaiagentbackend.repository.ChatMessageRepository;
 import fun.javierchen.jcaiagentbackend.repository.ChatSessionRepository;
 import fun.javierchen.jcaiagentbackend.exception.BusinessException;
@@ -42,7 +41,7 @@ public class StudyFriendChatServiceImpl implements StudyFriendChatService {
 
     private final ChatSessionRepository chatSessionRepository;
     private final ChatMessageRepository chatMessageRepository;
-    private final AiModelConfigRepository modelConfigRepository;
+    private final AiModelCatalog aiModelCatalog;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -52,7 +51,7 @@ public class StudyFriendChatServiceImpl implements StudyFriendChatService {
         if (finalTitle.length() > 255) {
             finalTitle = finalTitle.substring(0, 255);
         }
-        String resolvedModelId = StringUtils.hasText(modelId) ? modelId : ChatModelRegistry.DEFAULT_MODEL_ID;
+        String resolvedModelId = aiModelCatalog.resolveSceneModelId(AiScenes.STUDY_FRIEND_CHAT, modelId);
         LocalDateTime now = LocalDateTime.now();
         ChatSession session = new ChatSession();
         session.setChatId(UUID.randomUUID().toString());
@@ -215,10 +214,10 @@ public class StudyFriendChatServiceImpl implements StudyFriendChatService {
         vo.setLastMessageAt(session.getLastMessageAt());
         vo.setCreatedAt(session.getCreatedAt());
         vo.setModelId(session.getModelId());
-        // 补充模型展示名（数据库查找，允许 null）
+        // 补充模型展示名（YAML catalog 查找，允许旧会话模型已下线）
         if (session.getModelId() != null) {
-            modelConfigRepository.findByModelId(session.getModelId())
-                    .ifPresent(cfg -> vo.setModelDisplayName(cfg.getDisplayName()));
+            aiModelCatalog.findModelView(session.getModelId())
+                    .ifPresent(cfg -> vo.setModelDisplayName(cfg.displayName()));
         }
         return vo;
     }

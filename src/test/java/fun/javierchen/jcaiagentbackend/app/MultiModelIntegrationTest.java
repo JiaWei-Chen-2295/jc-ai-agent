@@ -1,8 +1,7 @@
 package fun.javierchen.jcaiagentbackend.app;
 
-import fun.javierchen.jcaiagentbackend.model.entity.AiModelConfig;
-import fun.javierchen.jcaiagentbackend.repository.AiModelConfigRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
@@ -17,14 +16,13 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * 多模型集成测试
  * <p>
- * 从数据库读取已启用的模型，通过 ChatModelRegistry 解析后发送一条简单消息，
+ * 从 YAML catalog 读取已启用的模型，通过 ChatModelRegistry 解析后发送一条简单消息，
  * 验证端到端流程可用。
  * <p>
  * 前置条件：
  * <ol>
- *   <li>PostgreSQL 已运行，ai_model_config 表已建，至少有一条 enabled=true 的记录</li>
- *   <li>对应的 API Key 已加密写入 api_key_enc（DashScope 模型由环境变量管理）</li>
- *   <li>环境变量 JC_API_KEY_MASTER_SECRET 与加密时一致</li>
+ *   <li>至少有一条 jc-ai-agent.ai.models.enabled=true 的记录</li>
+ *   <li>对应 provider 的 API Key 已通过环境变量配置</li>
  * </ol>
  * <p>
  * 运行方式（Maven）：
@@ -41,20 +39,21 @@ class MultiModelIntegrationTest {
     private ChatModelRegistry chatModelRegistry;
 
     @Autowired
-    private AiModelConfigRepository modelConfigRepository;
+    private AiModelCatalog aiModelCatalog;
 
     /**
      * 遍历数据库中所有 enabled 的模型，逐一发送 "你好" 并验证能收到非空回复
      */
     @Test
     void testAllEnabledModels() {
-        List<AiModelConfig> enabledModels =
-                modelConfigRepository.findByEnabledTrueOrderBySortOrderAsc();
-        assertFalse(enabledModels.isEmpty(), "数据库中没有已启用的模型，请先插入 ai_model_config 数据");
+        List<AiModelCatalog.ModelView> enabledModels = aiModelCatalog.listModels(false);
+        assertFalse(enabledModels.isEmpty(), "YAML 中没有已启用的模型，请配置 jc-ai-agent.ai.models");
 
-        for (AiModelConfig config : enabledModels) {
-            String modelId = config.getModelId();
-            log.info("========== 测试模型: {} ({}) ==========", config.getDisplayName(), modelId);
+        for (AiModelCatalog.ModelView config : enabledModels) {
+            Assumptions.assumeTrue(liveAiTestsEnabled() && hasApiKeyConfigured(config.provider()),
+                    "No API key configured for live model smoke test: " + config.provider());
+            String modelId = config.modelId();
+            log.info("========== 测试模型: {} ({}) ==========", config.displayName(), modelId);
 
             ChatModel chatModel = chatModelRegistry.resolve(modelId);
             assertNotNull(chatModel, "ChatModelRegistry 返回 null: " + modelId);
@@ -76,6 +75,10 @@ class MultiModelIntegrationTest {
      */
     @Test
     void testDefaultModel() {
+        AiModelCatalog.ModelView defaultModel = aiModelCatalog.findModelView(aiModelCatalog.defaultModelId())
+                .orElseThrow();
+        Assumptions.assumeTrue(liveAiTestsEnabled() && hasApiKeyConfigured(defaultModel.provider()),
+                "No API key configured for live default model smoke test");
         ChatModel chatModel = chatModelRegistry.resolve(null);
         assertNotNull(chatModel, "默认模型解析失败");
 
@@ -88,5 +91,31 @@ class MultiModelIntegrationTest {
         log.info("默认模型回复: {}", response);
         assertNotNull(response);
         assertFalse(response.isBlank());
+    }
+
+    private boolean hasApiKeyConfigured(String provider) {
+        if ("dashscope".equalsIgnoreCase(provider)) {
+            return hasTextEnv("JC_AI_AGENT_API_KEY");
+        }
+        if ("deepseek".equalsIgnoreCase(provider)) {
+            return hasTextEnv("DEEPSEEK_API_KEY");
+        }
+        if ("openai".equalsIgnoreCase(provider)) {
+            return hasTextEnv("OPENAI_API_KEY");
+        }
+        if ("kimi".equalsIgnoreCase(provider)) {
+            return hasTextEnv("MOONSHOT_API_KEY");
+        }
+        return false;
+    }
+
+    private boolean hasTextEnv(String name) {
+        String value = System.getenv(name);
+        return value != null && !value.isBlank();
+    }
+
+    private boolean liveAiTestsEnabled() {
+        return "true".equalsIgnoreCase(System.getenv("JC_LIVE_AI_TESTS"))
+                || Boolean.getBoolean("JC_LIVE_AI_TESTS");
     }
 }

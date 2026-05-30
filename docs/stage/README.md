@@ -9,5 +9,6 @@
 | [08-todo.md](./08-todo.md) | 问题与 backlog |
 | [09-StudyFriend联网搜索前端对接文档.md](./09-StudyFriend联网搜索前端对接文档.md) | 联网搜索联调 |
 | [10-流式语音模块.md](./10-流式语音模块.md) | 流式语音（进行中） |
+| [12-AI模型配置DB与YAML混合规划.md](./12-AI模型配置DB与YAML混合规划.md) | AI 模型配置 DB + YAML 混合管理 |
 
 全局状态表：[docs/README.md](../README.md)
