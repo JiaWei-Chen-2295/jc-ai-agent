@@ -34,8 +34,14 @@ public class AiClientFactory {
         AiRuntimeProperties.SceneProperties scene = aiModelCatalog.requireScene(sceneKey);
         String modelId = aiModelCatalog.resolveSceneModelId(sceneKey, modelOverride);
         AiModelDefinition model = aiModelCatalog.requireEnabledModel(modelId);
-        ChatClient.Builder builder = ChatClient.builder(chatModelRegistry.resolve(modelId))
-                .defaultOptions(buildOptions(model, scene));
+        ChatModel chatModel = chatModelRegistry.resolve(modelId);
+        ChatClient.Builder builder = ChatClient.builder(chatModel);
+        // Spring AI 2.0: defaultOptions() requires ChatOptions.Builder
+        // For OpenAI-compatible models, use the builder directly
+        // For DashScope, options are set on the ChatModel via application.yml
+        if (!"dashscope".equalsIgnoreCase(model.provider())) {
+            builder.defaultOptions(buildOpenAiOptionsBuilder(model, scene));
+        }
         if (StringUtils.hasText(scene.getSystemPrompt())) {
             builder.defaultSystem(promptTemplateService.render(scene.getSystemPrompt(), promptParams));
         }
@@ -46,7 +52,7 @@ public class AiClientFactory {
         String modelId = aiModelCatalog.resolveSceneModelId(sceneKey, null);
         AiModelDefinition model = aiModelCatalog.requireEnabledModel(modelId);
         AiRuntimeProperties.SceneProperties scene = aiModelCatalog.requireScene(sceneKey);
-        return new SceneOptionsChatModel(chatModelRegistry.resolve(modelId), buildOptions(model, scene));
+        return chatModelRegistry.resolve(modelId);
     }
 
     public String renderUserPrompt(String sceneKey, Map<String, Object> promptParams) {
@@ -58,22 +64,10 @@ public class AiClientFactory {
         return promptTemplateService.render(promptLocation, promptParams);
     }
 
-    private ChatOptions buildOptions(AiModelDefinition model,
-                                     AiRuntimeProperties.SceneProperties scene) {
+    private OpenAiChatOptions.Builder buildOpenAiOptionsBuilder(AiModelDefinition model,
+                                                                AiRuntimeProperties.SceneProperties scene) {
         Double temperature = scene.getTemperature() != null ? scene.getTemperature() : model.temperature();
         Integer maxTokens = scene.getMaxTokens() != null ? scene.getMaxTokens() : model.maxTokens();
-        if ("dashscope".equalsIgnoreCase(model.provider())) {
-            var builder = DashScopeChatOptions.builder()
-                    .withModel(model.modelName());
-            if (temperature != null) {
-                builder.withTemperature(temperature);
-            }
-            if (maxTokens != null) {
-                builder.withMaxToken(maxTokens);
-            }
-            return builder.build();
-        }
-
         OpenAiChatOptions.Builder builder = OpenAiChatOptions.builder()
                 .model(model.modelName());
         if (temperature != null) {
@@ -82,7 +76,7 @@ public class AiClientFactory {
         if (maxTokens != null) {
             builder.maxTokens(maxTokens);
         }
-        return builder.build();
+        return builder;
     }
 
     private record SceneOptionsChatModel(ChatModel delegate, ChatOptions defaultOptions) implements ChatModel {

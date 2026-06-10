@@ -1,5 +1,7 @@
 package fun.javierchen.jcaiagentbackend.app;
 
+import com.openai.client.OpenAIClient;
+import com.openai.client.okhttp.OpenAIOkHttpClient;
 import fun.javierchen.jcaiagentbackend.common.ErrorCode;
 import fun.javierchen.jcaiagentbackend.config.ApiKeyEncryptor;
 import fun.javierchen.jcaiagentbackend.exception.BusinessException;
@@ -8,11 +10,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
+import java.time.Duration;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -39,9 +41,6 @@ public class ChatModelRegistry {
 
     /** modelId -> ChatModel 实例缓存（线程安全） */
     private final ConcurrentHashMap<String, ChatModel> modelCache = new ConcurrentHashMap<>();
-
-    /** Spring AI OpenAiApi 默认的 completionsPath */
-    private static final String DEFAULT_COMPLETIONS_PATH = "/v1/chat/completions";
 
     public ChatModelRegistry(
             @Qualifier("dashScopeChatModel") ChatModel dashscopeChatModel,
@@ -109,18 +108,13 @@ public class ChatModelRegistry {
                     "OpenAI 兼容模型缺少 API Key: " + modelId);
         }
 
-        // 根据官方文档，使用 OpenAiApi.builder() 构建
+        // Spring AI 2.0 使用官方 OpenAI Java SDK 的 OpenAIClient 替代了旧的 OpenAiApi
         // baseUrl 不含版本路径（如 https://api.deepseek.com）
-        // completionsPath 默认 /v1/chat/completions，智谱等非标准提供商可自定义（如 /v4/chat/completions）
         // 参考：https://docs.spring.io/spring-ai/reference/api/chat/openai-chat.html
-        String completionsPath = StringUtils.hasText(config.completionsPath())
-                ? config.completionsPath()
-                : DEFAULT_COMPLETIONS_PATH;
-
-        OpenAiApi openAiApi = OpenAiApi.builder()
+        OpenAIClient openAiClient = OpenAIOkHttpClient.builder()
                 .baseUrl(config.baseUrl())
                 .apiKey(apiKey)
-                .completionsPath(completionsPath)
+                .timeout(Duration.ofSeconds(60))
                 .build();
 
         double temperature = config.temperature() != null
@@ -137,11 +131,11 @@ public class ChatModelRegistry {
 
         OpenAiChatOptions options = optionsBuilder.build();
 
-        log.info("ChatModelRegistry: creating OpenAI-compatible model '{}' provider='{}' baseUrl='{}' completionsPath='{}'",
-                modelId, config.provider(), config.baseUrl(), completionsPath);
+        log.info("ChatModelRegistry: creating OpenAI-compatible model '{}' provider='{}' baseUrl='{}'",
+                modelId, config.provider(), config.baseUrl());
         return OpenAiChatModel.builder()
-                .openAiApi(openAiApi)
-                .defaultOptions(options)
+                .openAiClient(openAiClient)
+                .options(options)
                 .observationRegistry(observationRegistry)
                 .build();
     }
