@@ -81,16 +81,16 @@
             <artifactId>knife4j-openapi3-jakarta-spring-boot-starter</artifactId>
             <version>4.4.0</version>
         </dependency>
-        <!-- 强制使用与 Spring 6.2 / Boot 3.4 兼容的 springdoc，避免 ControllerAdviceBean 构造器变更导致的 NoSuchMethodError -->
+        <!-- springdoc-openapi 3.0.3 兼容 Spring Boot 4 -->
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-            <version>2.7.0</version>
+            <version>3.0.3</version>
         </dependency>
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
-            <version>2.7.0</version>
+            <version>3.0.3</version>
         </dependency>
         <!--阿里灵积平台-->
         <dependency>
