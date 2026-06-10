@@ -3,6 +3,9 @@ package fun.javierchen.jcaiagentbackend.model.entity;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.*;
 import lombok.Data;
+import org.hibernate.annotations.SoftDelete;
+import org.hibernate.annotations.SoftDeleteType;
+import org.hibernate.type.NumericBooleanConverter;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -15,6 +18,7 @@ import java.time.OffsetDateTime;
  */
 @Entity
 @Table(name = "ai_model_config")
+@SoftDelete(strategy = SoftDeleteType.DELETED, columnName = "is_delete", converter = NumericBooleanConverter.class)
 @Data
 @Schema(description = "AI 模型配置")
 public class AiModelConfig {
@@ -34,7 +38,7 @@ public class AiModelConfig {
     /**
      * 业务唯一标识，如 qwen3-max、deepseek-chat、gpt-4o
      */
-    @Column(name = "model_id", nullable = false, unique = true, length = 64)
+    @Column(name = "model_id", nullable = false, length = 64)
     @Schema(description = "模型业务 ID（唯一）")
     private String modelId;
 
@@ -112,6 +116,10 @@ public class AiModelConfig {
     @Column(name = "updated_at", nullable = false)
     @Schema(description = "更新时间")
     private OffsetDateTime updatedAt;
+
+    @Column(name = "is_delete", nullable = false, insertable = false, updatable = false)
+    @Schema(description = "软删除标记")
+    private Integer isDelete = 0;
 
     @PrePersist
     protected void onCreate() {

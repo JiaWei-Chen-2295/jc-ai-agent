@@ -49,11 +49,18 @@ class QuizSessionRepositoryTest {
     @BeforeEach
     void setUp() {
         // 清理测试数据
-        repository.deleteAll();
+        hardDeleteQuizTables();
 
         // 创建测试会话
         savedSession = createTestSession(USER_ID, QuizStatus.IN_PROGRESS, QuizMode.ADAPTIVE);
         entityManager.persistAndFlush(savedSession);
+    }
+
+    private void hardDeleteQuizTables() {
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM question_response").executeUpdate();
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM agent_execution_log").executeUpdate();
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM quiz_question").executeUpdate();
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM quiz_session").executeUpdate();
     }
 
     private QuizSession createTestSession(Long userId, QuizStatus status, QuizMode mode) {
@@ -224,26 +231,29 @@ class QuizSessionRepositoryTest {
         @Test
         @DisplayName("软删除后不应查到")
         void findActiveById_shouldNotReturnDeleted() {
-            savedSession.setIsDelete(1);
-            repository.save(savedSession);
+            repository.delete(savedSession);
             entityManager.flush();
+            entityManager.clear();
 
-            Optional<QuizSession> found = repository.findActiveById(savedSession.getId());
+            Optional<QuizSession> found = repository.findById(savedSession.getId());
 
             assertThat(found).isEmpty();
         }
 
         @Test
-        @DisplayName("软删除不影响原始 findById")
-        void findById_shouldStillReturnDeleted() {
-            savedSession.setIsDelete(1);
-            repository.save(savedSession);
+        @DisplayName("软删除应保留数据库行")
+        void delete_shouldKeepDatabaseRowWithDeleteFlag() {
+            UUID sessionId = savedSession.getId();
+            repository.delete(savedSession);
             entityManager.flush();
+            entityManager.clear();
 
-            Optional<QuizSession> found = repository.findById(savedSession.getId());
+            Number count = (Number) entityManager.getEntityManager()
+                    .createNativeQuery("SELECT COUNT(*) FROM quiz_session WHERE id = ? AND is_delete = 1")
+                    .setParameter(1, sessionId)
+                    .getSingleResult();
 
-            assertThat(found).isPresent();
-            assertThat(found.get().getIsDelete()).isEqualTo(1);
+            assertThat(count.longValue()).isEqualTo(1);
         }
     }
 

@@ -42,7 +42,7 @@ class UserKnowledgeStateRepositoryTest {
 
     @BeforeEach
     void setUp() {
-        repository.deleteAll();
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM user_knowledge_state").executeUpdate();
 
         savedState = createKnowledgeState("doc_1", "文档1", 60, 50, 60);
         entityManager.persistAndFlush(savedState);
@@ -153,7 +153,7 @@ class UserKnowledgeStateRepositoryTest {
         void findMasteryReadyForChallenge_shouldReturnReady() {
             List<UserKnowledgeState> ready = repository.findMasteryReadyForChallenge(USER_ID);
 
-            assertThat(ready).hasSize(2); // Java基础 和 集合框架
+            assertThat(ready).hasSize(1); // 集合框架，Java基础的负荷等于30，不满足 < 30
         }
 
         @Test

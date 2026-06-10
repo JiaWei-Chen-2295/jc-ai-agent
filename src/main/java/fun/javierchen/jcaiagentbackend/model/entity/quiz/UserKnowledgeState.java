@@ -3,6 +3,9 @@ package fun.javierchen.jcaiagentbackend.model.entity.quiz;
 import fun.javierchen.jcaiagentbackend.model.entity.enums.TopicType;
 import jakarta.persistence.*;
 import lombok.Data;
+import org.hibernate.annotations.SoftDelete;
+import org.hibernate.annotations.SoftDeleteType;
+import org.hibernate.type.NumericBooleanConverter;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -24,6 +27,7 @@ import java.util.UUID;
         @UniqueConstraint(name = "uk_user_knowledge_state", columnNames = { "tenant_id", "user_id", "topic_type",
                 "topic_id" })
 })
+@SoftDelete(strategy = SoftDeleteType.DELETED, columnName = "is_delete", converter = NumericBooleanConverter.class)
 @Data
 @EntityListeners(AuditingEntityListener.class)
 public class UserKnowledgeState {
@@ -114,7 +118,7 @@ public class UserKnowledgeState {
     @Column(name = "update_time", nullable = false)
     private LocalDateTime updateTime;
 
-    @Column(name = "is_delete", nullable = false)
+    @Column(name = "is_delete", nullable = false, insertable = false, updatable = false)
     private Integer isDelete = 0;
 
     // ==================== 便捷方法 ====================

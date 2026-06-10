@@ -8,9 +8,12 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.hibernate.annotations.Type;
+import org.hibernate.annotations.SoftDelete;
+import org.hibernate.annotations.SoftDeleteType;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.hibernate.type.NumericBooleanConverter;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -29,6 +32,7 @@ import java.util.UUID;
         @Index(name = "idx_quiz_question_tenant", columnList = "tenant_id"),
         @Index(name = "idx_quiz_question_type", columnList = "question_type")
 })
+@SoftDelete(strategy = SoftDeleteType.DELETED, columnName = "is_delete", converter = NumericBooleanConverter.class)
 @Data
 @EntityListeners(AuditingEntityListener.class)
 public class QuizQuestion {
@@ -130,7 +134,7 @@ public class QuizQuestion {
     /**
      * 软删除标记
      */
-    @Column(name = "is_delete", nullable = false)
+    @Column(name = "is_delete", nullable = false, insertable = false, updatable = false)
     private Integer isDelete = 0;
 
     // ==================== 关联关系 ====================
@@ -139,7 +143,7 @@ public class QuizQuestion {
      * 所属会话 (多对一)
      * 不使用数据库外键
      */
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "session_id", nullable = false, foreignKey = @ForeignKey(ConstraintMode.NO_CONSTRAINT))
     @ToString.Exclude
     @EqualsAndHashCode.Exclude

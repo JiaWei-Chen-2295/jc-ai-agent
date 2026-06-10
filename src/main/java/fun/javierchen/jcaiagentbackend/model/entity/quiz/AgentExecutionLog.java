@@ -6,7 +6,10 @@ import jakarta.persistence.*;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
+import org.hibernate.annotations.SoftDelete;
+import org.hibernate.annotations.SoftDeleteType;
 import org.hibernate.annotations.Type;
+import org.hibernate.type.NumericBooleanConverter;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -27,6 +30,7 @@ import java.util.UUID;
         @Index(name = "idx_agent_execution_log_session", columnList = "session_id"),
         @Index(name = "idx_agent_execution_log_phase", columnList = "phase")
 })
+@SoftDelete(strategy = SoftDeleteType.DELETED, columnName = "is_delete", converter = NumericBooleanConverter.class)
 @Data
 @EntityListeners(AuditingEntityListener.class)
 public class AgentExecutionLog {
@@ -96,7 +100,7 @@ public class AgentExecutionLog {
     @Column(name = "update_time", nullable = false)
     private LocalDateTime updateTime;
 
-    @Column(name = "is_delete", nullable = false)
+    @Column(name = "is_delete", nullable = false, insertable = false, updatable = false)
     private Integer isDelete = 0;
 
     // ==================== 关联关系 ====================
@@ -104,7 +108,7 @@ public class AgentExecutionLog {
     /**
      * 所属会话 (多对一)
      */
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "session_id", nullable = false, foreignKey = @ForeignKey(ConstraintMode.NO_CONSTRAINT))
     @ToString.Exclude
     @EqualsAndHashCode.Exclude

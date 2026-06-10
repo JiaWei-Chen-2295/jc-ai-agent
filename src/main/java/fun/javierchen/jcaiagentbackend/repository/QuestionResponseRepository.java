@@ -24,58 +24,53 @@ public interface QuestionResponseRepository extends JpaRepository<QuestionRespon
     // ==================== 基本查询 ====================
 
     /**
-     * 根据ID查询未删除的回答
-     */
-    Optional<QuestionResponse> findByIdAndIsDelete(UUID id, Integer isDelete);
-
-    /**
      * 根据ID查询未删除的回答 (默认)
      */
     default Optional<QuestionResponse> findActiveById(UUID id) {
-        return findByIdAndIsDelete(id, 0);
+        return findById(id);
     }
 
     /**
      * 查询会话的所有回答
      */
-    List<QuestionResponse> findBySessionIdAndIsDeleteOrderByCreateTimeAsc(UUID sessionId, Integer isDelete);
+    List<QuestionResponse> findBySessionIdOrderByCreateTimeAsc(UUID sessionId);
 
     /**
      * 查询会话的所有回答 (默认)
      */
     default List<QuestionResponse> findActiveBySessionId(UUID sessionId) {
-        return findBySessionIdAndIsDeleteOrderByCreateTimeAsc(sessionId, 0);
+        return findBySessionIdOrderByCreateTimeAsc(sessionId);
     }
 
     /**
      * 查询题目的所有回答
      */
-    List<QuestionResponse> findByQuestionIdAndIsDelete(UUID questionId, Integer isDelete);
+    List<QuestionResponse> findByQuestionId(UUID questionId);
 
     /**
      * 查询题目的所有回答 (默认)
      */
     default List<QuestionResponse> findActiveByQuestionId(UUID questionId) {
-        return findByQuestionIdAndIsDelete(questionId, 0);
+        return findByQuestionId(questionId);
     }
 
     /**
      * 检查题目是否已被回答
      */
     default boolean existsByQuestionId(UUID questionId) {
-        return !findByQuestionIdAndIsDelete(questionId, 0).isEmpty();
+        return !findByQuestionId(questionId).isEmpty();
     }
 
     /**
      * 查询用户的所有回答
      */
-    List<QuestionResponse> findByUserIdAndIsDeleteOrderByCreateTimeDesc(Long userId, Integer isDelete);
+    List<QuestionResponse> findByUserIdOrderByCreateTimeDesc(Long userId);
 
     /**
      * 查询用户的所有回答 (默认)
      */
     default List<QuestionResponse> findActiveByUserId(Long userId) {
-        return findByUserIdAndIsDeleteOrderByCreateTimeDesc(userId, 0);
+        return findByUserIdOrderByCreateTimeDesc(userId);
     }
 
     // ==================== 正确率统计 ====================
@@ -83,49 +78,49 @@ public interface QuestionResponseRepository extends JpaRepository<QuestionRespon
     /**
      * 统计会话的正确回答数
      */
-    long countBySessionIdAndIsCorrectAndIsDelete(UUID sessionId, Boolean isCorrect, Integer isDelete);
+    long countBySessionIdAndIsCorrect(UUID sessionId, Boolean isCorrect);
 
     /**
      * 统计会话的正确回答数 (默认)
      */
     default long countCorrectBySessionId(UUID sessionId) {
-        return countBySessionIdAndIsCorrectAndIsDelete(sessionId, true, 0);
+        return countBySessionIdAndIsCorrect(sessionId, true);
     }
 
     /**
      * 统计会话的总回答数
      */
-    long countBySessionIdAndIsDelete(UUID sessionId, Integer isDelete);
+    long countBySessionId(UUID sessionId);
 
     /**
      * 统计会话的总回答数 (默认)
      */
     default long countActiveBySessionId(UUID sessionId) {
-        return countBySessionIdAndIsDelete(sessionId, 0);
+        return countBySessionId(sessionId);
     }
 
     /**
      * 统计用户的正确回答数
      */
-    long countByUserIdAndIsCorrectAndIsDelete(Long userId, Boolean isCorrect, Integer isDelete);
+    long countByUserIdAndIsCorrect(Long userId, Boolean isCorrect);
 
     /**
      * 统计用户的正确回答数 (默认)
      */
     default long countCorrectByUserId(Long userId) {
-        return countByUserIdAndIsCorrectAndIsDelete(userId, true, 0);
+        return countByUserIdAndIsCorrect(userId, true);
     }
 
     /**
      * 统计用户的总回答数
      */
-    long countByUserIdAndIsDelete(Long userId, Integer isDelete);
+    long countByUserId(Long userId);
 
     /**
      * 统计用户的总回答数 (默认)
      */
     default long countActiveByUserId(Long userId) {
-        return countByUserIdAndIsDelete(userId, 0);
+        return countByUserId(userId);
     }
 
     // ==================== 认知分析查询 ====================
@@ -133,33 +128,30 @@ public interface QuestionResponseRepository extends JpaRepository<QuestionRespon
     /**
      * 查询会话中检测到犹豫的回答
      */
-    List<QuestionResponse> findBySessionIdAndHesitationDetectedAndIsDelete(
-            UUID sessionId, Boolean hesitationDetected, Integer isDelete);
+    List<QuestionResponse> findBySessionIdAndHesitationDetected(UUID sessionId, Boolean hesitationDetected);
 
     /**
      * 查询会话中检测到困惑的回答
      */
-    List<QuestionResponse> findBySessionIdAndConfusionDetectedAndIsDelete(
-            UUID sessionId, Boolean confusionDetected, Integer isDelete);
+    List<QuestionResponse> findBySessionIdAndConfusionDetected(UUID sessionId, Boolean confusionDetected);
 
     /**
      * 查询会话中指定掌握程度的回答
      */
-    List<QuestionResponse> findBySessionIdAndConceptMasteryAndIsDelete(
-            UUID sessionId, ConceptMastery conceptMastery, Integer isDelete);
+    List<QuestionResponse> findBySessionIdAndConceptMastery(UUID sessionId, ConceptMastery conceptMastery);
 
     /**
      * 计算会话的平均响应时间
      */
     @Query("SELECT AVG(r.responseTimeMs) FROM QuestionResponse r " +
-            "WHERE r.session.id = :sessionId AND r.isDelete = 0")
+            "WHERE r.session.id = :sessionId")
     Double findAvgResponseTimeBySessionId(@Param("sessionId") UUID sessionId);
 
     /**
      * 计算用户的平均响应时间
      */
     @Query("SELECT AVG(r.responseTimeMs) FROM QuestionResponse r " +
-            "WHERE r.userId = :userId AND r.isDelete = 0")
+            "WHERE r.userId = :userId")
     Double findAvgResponseTimeByUserId(@Param("userId") Long userId);
 
     /**
@@ -167,8 +159,7 @@ public interface QuestionResponseRepository extends JpaRepository<QuestionRespon
      */
     @Query("SELECT r FROM QuestionResponse r " +
             "WHERE r.session.id = :sessionId " +
-            "AND r.responseTimeMs > :threshold " +
-            "AND r.isDelete = 0")
+            "AND r.responseTimeMs > :threshold")
     List<QuestionResponse> findSlowResponsesBySessionId(
             @Param("sessionId") UUID sessionId,
             @Param("threshold") Integer threshold);
@@ -193,7 +184,6 @@ public interface QuestionResponseRepository extends JpaRepository<QuestionRespon
             "JOIN r.question q " +
             "WHERE r.userId = :userId " +
             "AND q.relatedConcept = :concept " +
-            "AND r.isDelete = 0 " +
             "ORDER BY r.createTime DESC")
     List<QuestionResponse> findByUserIdAndConcept(
             @Param("userId") Long userId,
@@ -206,8 +196,7 @@ public interface QuestionResponseRepository extends JpaRepository<QuestionRespon
             "JOIN r.question q " +
             "WHERE r.userId = :userId " +
             "AND q.relatedConcept = :concept " +
-            "AND r.isCorrect = true " +
-            "AND r.isDelete = 0")
+            "AND r.isCorrect = true")
     Long countCorrectByUserIdAndConcept(
             @Param("userId") Long userId,
             @Param("concept") String concept);
@@ -218,8 +207,7 @@ public interface QuestionResponseRepository extends JpaRepository<QuestionRespon
     @Query("SELECT COUNT(r) FROM QuestionResponse r " +
             "JOIN r.question q " +
             "WHERE r.userId = :userId " +
-            "AND q.relatedConcept = :concept " +
-            "AND r.isDelete = 0")
+            "AND q.relatedConcept = :concept")
     Long countByUserIdAndConcept(
             @Param("userId") Long userId,
             @Param("concept") String concept);
@@ -227,7 +215,7 @@ public interface QuestionResponseRepository extends JpaRepository<QuestionRespon
     /**
      * 分页查询用户的回答历史
      */
-    Page<QuestionResponse> findByUserIdAndIsDelete(Long userId, Integer isDelete, Pageable pageable);
+    Page<QuestionResponse> findByUserId(Long userId, Pageable pageable);
 
     /**
      * 查询用户最近的错误回答
@@ -235,7 +223,6 @@ public interface QuestionResponseRepository extends JpaRepository<QuestionRespon
     @Query("SELECT r FROM QuestionResponse r " +
             "WHERE r.userId = :userId " +
             "AND r.isCorrect = false " +
-            "AND r.isDelete = 0 " +
             "ORDER BY r.createTime DESC")
     List<QuestionResponse> findRecentWrongAnswersByUserId(
             @Param("userId") Long userId, Pageable pageable);

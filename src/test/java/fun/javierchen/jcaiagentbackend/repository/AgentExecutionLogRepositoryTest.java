@@ -33,8 +33,7 @@ class AgentExecutionLogRepositoryTest {
 
     @BeforeEach
     void setUp() {
-        logRepository.deleteAll();
-        sessionRepository.deleteAll();
+        hardDeleteQuizTables();
 
         testSession = new QuizSession();
         testSession.setTenantId(TENANT_ID);
@@ -46,6 +45,11 @@ class AgentExecutionLogRepositoryTest {
 
         savedLog = createLog(1, AgentPhase.THOUGHT, null, 100);
         entityManager.persistAndFlush(savedLog);
+    }
+
+    private void hardDeleteQuizTables() {
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM agent_execution_log").executeUpdate();
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM quiz_session").executeUpdate();
     }
 
     private AgentExecutionLog createLog(int iteration, AgentPhase phase, String toolName, int execTime) {

@@ -19,8 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class UserAvatarService {
 
-    private static final int DEFAULT_IS_DELETE = 0;
-
     private final UserService userService;
     private final UserRepository userRepository;
     private final AvatarStorageService avatarStorageService;
@@ -44,7 +42,7 @@ public class UserAvatarService {
         ThrowUtils.throwIf(!avatarStorageService.isAvatarKeyOwnedByUser(avatarKey, loginUser.getId()),
                 ErrorCode.NO_AUTH_ERROR, "avatarKey 不属于当前用户");
 
-        User user = userRepository.findByIdAndIsDelete(loginUser.getId(), DEFAULT_IS_DELETE)
+        User user = userRepository.findById(loginUser.getId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_ERROR, "User not found"));
         user.setUserAvatar(avatarKey);
         userRepository.save(user);

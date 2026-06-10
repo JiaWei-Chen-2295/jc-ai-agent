@@ -53,8 +53,7 @@ class QuizQuestionRepositoryTest {
     @BeforeEach
     void setUp() {
         // 清理测试数据
-        questionRepository.deleteAll();
-        sessionRepository.deleteAll();
+        hardDeleteQuizTables();
 
         // 创建测试会话
         testSession = createTestSession();
@@ -63,6 +62,12 @@ class QuizQuestionRepositoryTest {
         // 创建测试题目
         savedQuestion = createTestQuestion(testSession, 1, QuestionType.SINGLE_CHOICE, Difficulty.EASY);
         entityManager.persistAndFlush(savedQuestion);
+    }
+
+    private void hardDeleteQuizTables() {
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM question_response").executeUpdate();
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM quiz_question").executeUpdate();
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM quiz_session").executeUpdate();
     }
 
     private QuizSession createTestSession() {
@@ -194,8 +199,8 @@ class QuizQuestionRepositoryTest {
         @Test
         @DisplayName("按题型查询")
         void findBySessionIdAndQuestionType_shouldFilterByType() {
-            List<QuizQuestion> singleChoice = questionRepository.findBySessionIdAndQuestionTypeAndIsDelete(
-                    testSession.getId(), QuestionType.SINGLE_CHOICE, 0);
+            List<QuizQuestion> singleChoice = questionRepository.findBySessionIdAndQuestionType(
+                    testSession.getId(), QuestionType.SINGLE_CHOICE);
 
             assertThat(singleChoice).hasSize(2);
         }
@@ -203,8 +208,8 @@ class QuizQuestionRepositoryTest {
         @Test
         @DisplayName("按难度查询")
         void findBySessionIdAndDifficulty_shouldFilterByDifficulty() {
-            List<QuizQuestion> hardQuestions = questionRepository.findBySessionIdAndDifficultyAndIsDelete(
-                    testSession.getId(), Difficulty.HARD, 0);
+            List<QuizQuestion> hardQuestions = questionRepository.findBySessionIdAndDifficulty(
+                    testSession.getId(), Difficulty.HARD);
 
             assertThat(hardQuestions).hasSize(2);
         }

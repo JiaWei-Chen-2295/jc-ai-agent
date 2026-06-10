@@ -5,6 +5,9 @@ import fun.javierchen.jcaiagentbackend.model.entity.enums.KnowledgeGapStatus;
 import fun.javierchen.jcaiagentbackend.model.entity.enums.Severity;
 import jakarta.persistence.*;
 import lombok.Data;
+import org.hibernate.annotations.SoftDelete;
+import org.hibernate.annotations.SoftDeleteType;
+import org.hibernate.type.NumericBooleanConverter;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -24,6 +27,7 @@ import java.util.UUID;
         @Index(name = "idx_unmastered_knowledge_status", columnList = "status"),
         @Index(name = "idx_unmastered_knowledge_concept", columnList = "concept_name")
 })
+@SoftDelete(strategy = SoftDeleteType.DELETED, columnName = "is_delete", converter = NumericBooleanConverter.class)
 @Data
 @EntityListeners(AuditingEntityListener.class)
 public class UnmasteredKnowledge {
@@ -123,7 +127,7 @@ public class UnmasteredKnowledge {
     @Column(name = "update_time", nullable = false)
     private LocalDateTime updateTime;
 
-    @Column(name = "is_delete", nullable = false)
+    @Column(name = "is_delete", nullable = false, insertable = false, updatable = false)
     private Integer isDelete = 0;
 
     // ==================== 便捷方法 ====================

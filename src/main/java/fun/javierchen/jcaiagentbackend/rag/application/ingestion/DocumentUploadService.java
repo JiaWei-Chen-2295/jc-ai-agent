@@ -111,7 +111,7 @@ public class DocumentUploadService {
      * 管理员获取全部文档
      */
     public List<StudyFriendDocument> getAllDocumentsByAdmin() {
-        return documentRepository.findAll();
+        return documentRepository.findAllByOrderByCreatedAtDesc();
     }
 
     /**

@@ -22,6 +22,9 @@ import fun.javierchen.jcaiagentbackend.service.StudyFriendChatService;
 import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
@@ -45,6 +48,7 @@ public class StudyFriendChatServiceImpl implements StudyFriendChatService {
     private final ObjectMapper objectMapper;
 
     @Override
+    @Transactional
     public ChatSessionVO createSession(Long tenantId, Long userId, String title, String modelId) {
         ThrowUtils.throwIf(tenantId == null || userId == null, ErrorCode.PARAMS_ERROR, "tenantId and userId are required");
         String finalTitle = StringUtils.hasText(title) ? title.trim() : DEFAULT_TITLE;
@@ -63,8 +67,7 @@ public class StudyFriendChatServiceImpl implements StudyFriendChatService {
         session.setLastMessageAt(now);
         session.setCreatedAt(now);
         session.setUpdatedAt(now);
-        session.setIsDeleted(0);
-        chatSessionRepository.insert(session);
+        chatSessionRepository.save(session);
         return toSessionVO(session);
     }
 
@@ -73,7 +76,7 @@ public class StudyFriendChatServiceImpl implements StudyFriendChatService {
         if (!StringUtils.hasText(chatId)) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "chatId is required");
         }
-        return chatSessionRepository.findActiveByChatIdAndUser(chatId, tenantId, userId)
+        return chatSessionRepository.findByChatIdAndTenantIdAndUserId(chatId, tenantId, userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_ERROR, "Chat session not found"));
     }
 
@@ -82,7 +85,7 @@ public class StudyFriendChatServiceImpl implements StudyFriendChatService {
         if (!StringUtils.hasText(chatId)) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "chatId is required");
         }
-        return chatSessionRepository.findActiveByChatId(chatId)
+        return chatSessionRepository.findByChatId(chatId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_ERROR, "Chat session not found"));
     }
 
@@ -106,7 +109,7 @@ public class StudyFriendChatServiceImpl implements StudyFriendChatService {
         int pageSize = normalizeLimit(limit);
         List<ChatSession> sessions = chatSessionRepository.listByUser(
                 tenantId, userId, ChatConstant.APP_CODE_STUDY_FRIEND,
-                beforeLastMessageAt, beforeChatId, pageSize + 1);
+                beforeLastMessageAt, beforeChatId, sessionPageRequest(pageSize));
         return buildSessionResponse(sessions, pageSize);
     }
 
@@ -116,7 +119,7 @@ public class StudyFriendChatServiceImpl implements StudyFriendChatService {
         int pageSize = normalizeLimit(limit);
         List<ChatSession> sessions = chatSessionRepository.listByAdmin(
                 tenantId, userId, ChatConstant.APP_CODE_STUDY_FRIEND,
-                beforeLastMessageAt, beforeChatId, pageSize + 1);
+                beforeLastMessageAt, beforeChatId, sessionPageRequest(pageSize));
         return buildSessionResponse(sessions, pageSize);
     }
 
@@ -168,7 +171,11 @@ public class StudyFriendChatServiceImpl implements StudyFriendChatService {
         LocalDateTime now = LocalDateTime.now();
         message.setCreatedAt(now);
         chatMessageRepository.insert(message);
-        chatSessionRepository.updateLastMessageAt(chatId, now);
+        chatSessionRepository.findById(chatId).ifPresent(session -> {
+            session.setLastMessageAt(now);
+            session.setUpdatedAt(now);
+            chatSessionRepository.save(session);
+        });
     }
 
     private ChatSessionListResponse buildSessionResponse(List<ChatSession> sessions, int limit) {
@@ -269,4 +276,10 @@ public class StudyFriendChatServiceImpl implements StudyFriendChatService {
         }
         return Math.min(limit, ChatConstant.MAX_PAGE_SIZE);
     }
+
+    private PageRequest sessionPageRequest(int pageSize) {
+        return PageRequest.of(0, pageSize + 1,
+                Sort.by(Sort.Order.desc("lastMessageAt"), Sort.Order.desc("chatId")));
+    }
+
 }

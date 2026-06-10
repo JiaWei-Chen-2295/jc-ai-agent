@@ -25,51 +25,48 @@ public interface QuizSessionRepository extends JpaRepository<QuizSession, UUID>,
     // ==================== 基本查询 ====================
 
     /**
-     * 根据ID查询未删除的会话
-     */
-    Optional<QuizSession> findByIdAndIsDelete(UUID id, Integer isDelete);
-
-    /**
      * 根据ID查询未删除的会话 (默认未删除)
      */
     default Optional<QuizSession> findActiveById(UUID id) {
-        return findByIdAndIsDelete(id, 0);
+        return findById(id);
     }
 
     /**
      * 查询用户的所有会话 (按创建时间降序)
      */
-    List<QuizSession> findByUserIdAndIsDeleteOrderByCreateTimeDesc(Long userId, Integer isDelete);
+    List<QuizSession> findByUserIdOrderByCreateTimeDesc(Long userId);
 
     /**
      * 查询用户的所有会话 (默认未删除)
      */
     default List<QuizSession> findActiveByUserId(Long userId) {
-        return findByUserIdAndIsDeleteOrderByCreateTimeDesc(userId, 0);
+        return findByUserIdOrderByCreateTimeDesc(userId);
     }
 
     /**
      * 查询用户指定状态的会话
      */
-    List<QuizSession> findByUserIdAndStatusAndIsDelete(Long userId, QuizStatus status, Integer isDelete);
+    List<QuizSession> findByUserIdAndStatus(Long userId, QuizStatus status);
 
     /**
      * 查询用户指定状态的会话 (默认未删除)
      */
     default List<QuizSession> findActiveByUserIdAndStatus(Long userId, QuizStatus status) {
-        return findByUserIdAndStatusAndIsDelete(userId, status, 0);
+        return findByUserIdAndStatus(userId, status);
     }
 
     /**
      * 分页查询用户的会话
      */
-    Page<QuizSession> findByUserIdAndIsDelete(Long userId, Integer isDelete, Pageable pageable);
+    Page<QuizSession> findByUserId(Long userId, Pageable pageable);
+
+    Page<QuizSession> findByUserIdAndStatus(Long userId, QuizStatus status, Pageable pageable);
 
     /**
      * 分页查询用户的会话 (默认未删除)
      */
     default Page<QuizSession> findActiveByUserId(Long userId, Pageable pageable) {
-        return findByUserIdAndIsDelete(userId, 0, pageable);
+        return findByUserId(userId, pageable);
     }
 
     // ==================== 关联查询 (避免 N+1) ====================
@@ -101,7 +98,7 @@ public interface QuizSessionRepository extends JpaRepository<QuizSession, UUID>,
      */
     @Query("SELECT s FROM QuizSession s " +
             "LEFT JOIN FETCH s.questions " +
-            "WHERE s.userId = :userId AND s.isDelete = 0 " +
+            "WHERE s.userId = :userId " +
             "ORDER BY s.createTime DESC")
     List<QuizSession> findByUserIdWithQuestions(@Param("userId") Long userId);
 
@@ -121,32 +118,32 @@ public interface QuizSessionRepository extends JpaRepository<QuizSession, UUID>,
     /**
      * 统计用户的总会话数
      */
-    long countByUserIdAndIsDelete(Long userId, Integer isDelete);
+    long countByUserId(Long userId);
 
     /**
      * 统计用户的总会话数 (默认未删除)
      */
     default long countActiveByUserId(Long userId) {
-        return countByUserIdAndIsDelete(userId, 0);
+        return countByUserId(userId);
     }
 
     /**
      * 统计用户指定状态的会话数
      */
-    long countByUserIdAndStatusAndIsDelete(Long userId, QuizStatus status, Integer isDelete);
+    long countByUserIdAndStatus(Long userId, QuizStatus status);
 
     /**
      * 统计用户已完成的会话数
      */
     default long countCompletedByUserId(Long userId) {
-        return countByUserIdAndStatusAndIsDelete(userId, QuizStatus.COMPLETED, 0);
+        return countByUserIdAndStatus(userId, QuizStatus.COMPLETED);
     }
 
     /**
      * 统计用户进行中的会话数
      */
     default long countInProgressByUserId(Long userId) {
-        return countByUserIdAndStatusAndIsDelete(userId, QuizStatus.IN_PROGRESS, 0);
+        return countByUserIdAndStatus(userId, QuizStatus.IN_PROGRESS);
     }
 
     // ==================== 复杂查询 ====================
@@ -169,24 +166,24 @@ public interface QuizSessionRepository extends JpaRepository<QuizSession, UUID>,
      * 查询用户最近的 N 个会话
      */
     @Query("SELECT s FROM QuizSession s " +
-            "WHERE s.userId = :userId AND s.isDelete = 0 " +
+            "WHERE s.userId = :userId " +
             "ORDER BY s.createTime DESC")
     List<QuizSession> findRecentByUserId(@Param("userId") Long userId, Pageable pageable);
 
     /**
      * 查询租户的所有会话
      */
-    List<QuizSession> findByTenantIdAndIsDeleteOrderByCreateTimeDesc(Long tenantId, Integer isDelete);
+    List<QuizSession> findByTenantIdOrderByCreateTimeDesc(Long tenantId);
 
     /**
      * 检查用户是否有进行中的会话
      */
-    boolean existsByUserIdAndStatusAndIsDelete(Long userId, QuizStatus status, Integer isDelete);
+    boolean existsByUserIdAndStatus(Long userId, QuizStatus status);
 
     /**
      * 检查用户是否有进行中的会话 (默认)
      */
     default boolean hasInProgressSession(Long userId) {
-        return existsByUserIdAndStatusAndIsDelete(userId, QuizStatus.IN_PROGRESS, 0);
+        return existsByUserIdAndStatus(userId, QuizStatus.IN_PROGRESS);
     }
 }

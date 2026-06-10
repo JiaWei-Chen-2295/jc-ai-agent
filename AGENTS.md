@@ -45,7 +45,22 @@
 
 ---
 
-## 4. 配置与环境
+## 4. Hibernate 软删除约定
+
+本项目优先用 Hibernate/JPA 统一管理软删除，新增或改造带 `is_delete` / `is_deleted` 删除标记的实体时遵守以下规则：
+
+1. 实体类直接标注 `@SoftDelete(strategy = SoftDeleteType.DELETED, columnName = "...", converter = NumericBooleanConverter.class)`；不要用自定义组合注解包装，Hibernate 不会稳定识别这类元注解。
+2. `SMALLINT 0/1` 删除标记统一使用 `NumericBooleanConverter`。如果业务需要暴露删除字段，实体字段映射为只读：`insertable = false, updatable = false`。
+3. 业务删除走 `repository.delete(...)` / `deleteById(...)`，不要手写 `setIsDelete(1)`。查询默认依赖 Hibernate 过滤已删除数据。
+4. `JdbcTemplate`、native SQL、批处理 SQL 会绕过 Hibernate 软删除，必须显式处理 `is_delete = 0` / `is_deleted = 0`。能用 JPA/JPQL 时优先迁回 Repository。
+5. 需要查询或恢复已删除数据时，方法名必须显式包含 `IncludingDeleted` / `restore...`，通常用 native SQL 实现，避免误把越权查询混进普通业务路径。
+6. Hibernate 6.6 对软删除实体的 `LAZY` to-one 关联有限制；新增 `@ManyToOne` / `@OneToOne` 指向软删除实体时，优先用 `EAGER` 或改为保存外键 ID，避免运行期映射异常。
+7. 新增带删除标记的 JPA 实体时，同步维护 `SoftDeleteMappingTest` 和相关仓储测试。测试清理历史数据时不要依赖 `deleteAll()` 硬删，必要时使用 native SQL 清理测试表。
+8. 新增或改造软删除列时，同步维护 `sql/soft_delete_support.sql`，保证已有 PostgreSQL 数据库可以幂等升级。
+
+---
+
+## 5. 配置与环境
 
 - `src/main/resources/application.yml`（`jc-ai-agent.*`）
 - [deploy.env](deploy.env)
@@ -53,7 +68,7 @@
 
 ---
 
-## 5. 文档维护（改代码时）
+## 6. 文档维护（改代码时）
 
 1. 新规划写在 `docs/stage/`（活跃区），**不要**写进 archive。
 2. 功能合并后：`git mv` 到 `docs/stage/archive/`，更新 `docs/README.md` §3 一行。
@@ -61,7 +76,7 @@
 
 ---
 
-## 6. Backlog 摘要
+## 7. Backlog 摘要
 
 | 项 | 状态 |
 |:---|:---:|

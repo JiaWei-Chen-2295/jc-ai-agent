@@ -29,67 +29,59 @@ public interface UnmasteredKnowledgeRepository extends JpaRepository<UnmasteredK
     // ==================== 基本查询 ====================
 
     /**
-     * 根据ID查询未删除的知识缺口
-     */
-    Optional<UnmasteredKnowledge> findByIdAndIsDelete(UUID id, Integer isDelete);
-
-    /**
      * 根据ID查询未删除的知识缺口 (默认)
      */
     default Optional<UnmasteredKnowledge> findActiveById(UUID id) {
-        return findByIdAndIsDelete(id, 0);
+        return findById(id);
     }
 
     /**
      * 查询用户的所有知识缺口
      */
-    List<UnmasteredKnowledge> findByUserIdAndIsDeleteOrderByCreateTimeDesc(Long userId, Integer isDelete);
+    List<UnmasteredKnowledge> findByUserIdOrderByCreateTimeDesc(Long userId);
 
     /**
      * 查询用户的所有知识缺口 (默认)
      */
     default List<UnmasteredKnowledge> findActiveByUserId(Long userId) {
-        return findByUserIdAndIsDeleteOrderByCreateTimeDesc(userId, 0);
+        return findByUserIdOrderByCreateTimeDesc(userId);
     }
 
     /**
      * 查询用户指定状态的知识缺口
      */
-    List<UnmasteredKnowledge> findByUserIdAndStatusAndIsDelete(
-            Long userId, KnowledgeGapStatus status, Integer isDelete);
+    List<UnmasteredKnowledge> findByUserIdAndStatus(Long userId, KnowledgeGapStatus status);
 
     /**
      * 查询用户的活跃知识缺口
      */
     default List<UnmasteredKnowledge> findActiveGapsByUserId(Long userId) {
-        return findByUserIdAndStatusAndIsDelete(userId, KnowledgeGapStatus.ACTIVE, 0);
+        return findByUserIdAndStatus(userId, KnowledgeGapStatus.ACTIVE);
     }
 
     /**
      * 查询用户已解决的知识缺口
      */
     default List<UnmasteredKnowledge> findResolvedGapsByUserId(Long userId) {
-        return findByUserIdAndStatusAndIsDelete(userId, KnowledgeGapStatus.RESOLVED, 0);
+        return findByUserIdAndStatus(userId, KnowledgeGapStatus.RESOLVED);
     }
 
     /**
      * 查询用户特定概念的知识缺口
      */
-    Optional<UnmasteredKnowledge> findByUserIdAndConceptNameAndIsDelete(
-            Long userId, String conceptName, Integer isDelete);
+    Optional<UnmasteredKnowledge> findByUserIdAndConceptName(Long userId, String conceptName);
 
     /**
      * 查询用户特定概念的活跃知识缺口
      */
-    Optional<UnmasteredKnowledge> findByUserIdAndConceptNameAndStatusAndIsDelete(
-            Long userId, String conceptName, KnowledgeGapStatus status, Integer isDelete);
+    Optional<UnmasteredKnowledge> findByUserIdAndConceptNameAndStatus(
+            Long userId, String conceptName, KnowledgeGapStatus status);
 
     /**
      * 查询用户特定概念的知识缺口 (默认)
      */
     default Optional<UnmasteredKnowledge> findActiveByUserIdAndConcept(Long userId, String conceptName) {
-        return findByUserIdAndConceptNameAndStatusAndIsDelete(
-                userId, conceptName, KnowledgeGapStatus.ACTIVE, 0);
+        return findByUserIdAndConceptNameAndStatus(userId, conceptName, KnowledgeGapStatus.ACTIVE);
     }
 
     // ==================== 按严重程度查询 ====================
@@ -97,14 +89,13 @@ public interface UnmasteredKnowledgeRepository extends JpaRepository<UnmasteredK
     /**
      * 查询用户指定严重程度的知识缺口
      */
-    List<UnmasteredKnowledge> findByUserIdAndSeverityAndIsDelete(
-            Long userId, Severity severity, Integer isDelete);
+    List<UnmasteredKnowledge> findByUserIdAndSeverity(Long userId, Severity severity);
 
     /**
      * 查询用户的高严重度知识缺口
      */
     default List<UnmasteredKnowledge> findHighSeverityByUserId(Long userId) {
-        return findByUserIdAndSeverityAndIsDelete(userId, Severity.HIGH, 0);
+        return findByUserIdAndSeverity(userId, Severity.HIGH);
     }
 
     /**
@@ -113,7 +104,6 @@ public interface UnmasteredKnowledgeRepository extends JpaRepository<UnmasteredK
     @Query("SELECT u FROM UnmasteredKnowledge u " +
             "WHERE u.userId = :userId " +
             "AND u.status = 'ACTIVE' " +
-            "AND u.isDelete = 0 " +
             "ORDER BY " +
             "   CASE u.severity " +
             "       WHEN 'HIGH' THEN 3 " +
@@ -128,28 +118,27 @@ public interface UnmasteredKnowledgeRepository extends JpaRepository<UnmasteredK
     /**
      * 查询用户指定类型的知识缺口
      */
-    List<UnmasteredKnowledge> findByUserIdAndGapTypeAndIsDelete(
-            Long userId, GapType gapType, Integer isDelete);
+    List<UnmasteredKnowledge> findByUserIdAndGapType(Long userId, GapType gapType);
 
     /**
      * 查询概念性缺口
      */
     default List<UnmasteredKnowledge> findConceptualGapsByUserId(Long userId) {
-        return findByUserIdAndGapTypeAndIsDelete(userId, GapType.CONCEPTUAL, 0);
+        return findByUserIdAndGapType(userId, GapType.CONCEPTUAL);
     }
 
     /**
      * 查询程序性缺口
      */
     default List<UnmasteredKnowledge> findProceduralGapsByUserId(Long userId) {
-        return findByUserIdAndGapTypeAndIsDelete(userId, GapType.PROCEDURAL, 0);
+        return findByUserIdAndGapType(userId, GapType.PROCEDURAL);
     }
 
     /**
      * 查询边界性缺口
      */
     default List<UnmasteredKnowledge> findBoundaryGapsByUserId(Long userId) {
-        return findByUserIdAndGapTypeAndIsDelete(userId, GapType.BOUNDARY, 0);
+        return findByUserIdAndGapType(userId, GapType.BOUNDARY);
     }
 
     // ==================== 统计查询 ====================
@@ -157,20 +146,20 @@ public interface UnmasteredKnowledgeRepository extends JpaRepository<UnmasteredK
     /**
      * 统计用户的活跃知识缺口数量
      */
-    long countByUserIdAndStatusAndIsDelete(Long userId, KnowledgeGapStatus status, Integer isDelete);
+    long countByUserIdAndStatus(Long userId, KnowledgeGapStatus status);
 
     /**
      * 统计用户的活跃知识缺口数量 (默认)
      */
     default long countActiveGapsByUserId(Long userId) {
-        return countByUserIdAndStatusAndIsDelete(userId, KnowledgeGapStatus.ACTIVE, 0);
+        return countByUserIdAndStatus(userId, KnowledgeGapStatus.ACTIVE);
     }
 
     /**
      * 统计用户已解决的知识缺口数量
      */
     default long countResolvedGapsByUserId(Long userId) {
-        return countByUserIdAndStatusAndIsDelete(userId, KnowledgeGapStatus.RESOLVED, 0);
+        return countByUserIdAndStatus(userId, KnowledgeGapStatus.RESOLVED);
     }
 
     /**
@@ -199,7 +188,7 @@ public interface UnmasteredKnowledgeRepository extends JpaRepository<UnmasteredK
      * 计算用户的平均失败次数
      */
     @Query("SELECT AVG(u.failureCount) FROM UnmasteredKnowledge u " +
-            "WHERE u.userId = :userId AND u.isDelete = 0")
+            "WHERE u.userId = :userId")
     Double findAvgFailureCountByUserId(@Param("userId") Long userId);
 
     // ==================== 来源查询 ====================
@@ -207,12 +196,12 @@ public interface UnmasteredKnowledgeRepository extends JpaRepository<UnmasteredK
     /**
      * 查询来自特定会话的知识缺口
      */
-    List<UnmasteredKnowledge> findBySourceSessionIdAndIsDelete(UUID sourceSessionId, Integer isDelete);
+    List<UnmasteredKnowledge> findBySourceSessionId(UUID sourceSessionId);
 
     /**
      * 查询来自特定文档的知识缺口
      */
-    List<UnmasteredKnowledge> findBySourceDocIdAndIsDelete(Long sourceDocId, Integer isDelete);
+    List<UnmasteredKnowledge> findBySourceDocId(Long sourceDocId);
 
     // ==================== 批量更新 ====================
 
@@ -223,7 +212,7 @@ public interface UnmasteredKnowledgeRepository extends JpaRepository<UnmasteredK
     @Transactional
     @Query("UPDATE UnmasteredKnowledge u " +
             "SET u.status = 'RESOLVED', u.resolvedAt = :resolvedAt " +
-            "WHERE u.id IN :ids AND u.isDelete = 0")
+            "WHERE u.id IN :ids")
     int markAsResolved(@Param("ids") List<UUID> ids, @Param("resolvedAt") LocalDateTime resolvedAt);
 
     /**
@@ -233,7 +222,7 @@ public interface UnmasteredKnowledgeRepository extends JpaRepository<UnmasteredK
     @Transactional
     @Query("UPDATE UnmasteredKnowledge u " +
             "SET u.failureCount = u.failureCount + 1 " +
-            "WHERE u.id = :id AND u.isDelete = 0")
+            "WHERE u.id = :id")
     int incrementFailureCount(@Param("id") UUID id);
 
     // ==================== 分页查询 ====================
@@ -241,26 +230,24 @@ public interface UnmasteredKnowledgeRepository extends JpaRepository<UnmasteredK
     /**
      * 分页查询用户的知识缺口
      */
-    Page<UnmasteredKnowledge> findByUserIdAndIsDelete(Long userId, Integer isDelete, Pageable pageable);
+    Page<UnmasteredKnowledge> findByUserId(Long userId, Pageable pageable);
 
     /**
      * 分页查询用户的知识缺口 (默认)
      */
     default Page<UnmasteredKnowledge> findActiveByUserId(Long userId, Pageable pageable) {
-        return findByUserIdAndIsDelete(userId, 0, pageable);
+        return findByUserId(userId, pageable);
     }
 
     /**
      * 判断用户是否存在特定概念的活跃缺口
      */
-    boolean existsByUserIdAndConceptNameAndStatusAndIsDelete(
-            Long userId, String conceptName, KnowledgeGapStatus status, Integer isDelete);
+    boolean existsByUserIdAndConceptNameAndStatus(Long userId, String conceptName, KnowledgeGapStatus status);
 
     /**
      * 判断用户是否存在特定概念的活跃缺口 (默认)
      */
     default boolean existsActiveGapByUserIdAndConcept(Long userId, String conceptName) {
-        return existsByUserIdAndConceptNameAndStatusAndIsDelete(
-                userId, conceptName, KnowledgeGapStatus.ACTIVE, 0);
+        return existsByUserIdAndConceptNameAndStatus(userId, conceptName, KnowledgeGapStatus.ACTIVE);
     }
 }

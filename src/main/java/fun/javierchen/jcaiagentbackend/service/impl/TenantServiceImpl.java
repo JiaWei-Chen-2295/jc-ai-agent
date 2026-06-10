@@ -27,8 +27,6 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class TenantServiceImpl implements TenantService {
 
-    private static final int DEFAULT_IS_DELETE = 0;
-
     private final TenantRepository tenantRepository;
     private final TenantUserRepository tenantUserRepository;
 
@@ -42,8 +40,8 @@ public class TenantServiceImpl implements TenantService {
     @Transactional
     public Long ensurePersonalTenant(User user) {
         ThrowUtils.throwIf(user == null || user.getId() == null, ErrorCode.PARAMS_ERROR, "用户信息为空");
-        Optional<Tenant> existing = tenantRepository.findFirstByOwnerUserIdAndTenantTypeAndIsDelete(
-                user.getId(), TenantConstant.TENANT_TYPE_PERSONAL, DEFAULT_IS_DELETE);
+        Optional<Tenant> existing = tenantRepository.findFirstByOwnerUserIdAndTenantType(
+                user.getId(), TenantConstant.TENANT_TYPE_PERSONAL);
 
         Tenant tenant;
         if (existing.isPresent()) {
@@ -56,16 +54,12 @@ public class TenantServiceImpl implements TenantService {
             tenant = tenantRepository.save(tenant);
         }
 
-        Optional<TenantUser> membership = tenantUserRepository.findByTenantIdAndUserIdAndIsDelete(
-                tenant.getId(), user.getId(), DEFAULT_IS_DELETE);
+        Optional<TenantUser> membership = tenantUserRepository.findByTenantIdAndUserId(
+                tenant.getId(), user.getId());
         if (!membership.isPresent()) {
-            Optional<TenantUser> history = tenantUserRepository.findByTenantIdAndUserId(tenant.getId(), user.getId());
-            if (history.isPresent()) {
-                TenantUser tenantUser = history.get();
-                tenantUser.setIsDelete(DEFAULT_IS_DELETE);
-                tenantUser.setRole(TenantConstant.TENANT_ROLE_ADMIN);
-                tenantUserRepository.save(tenantUser);
-            } else {
+            int restored = tenantUserRepository.restoreByTenantIdAndUserId(
+                    tenant.getId(), user.getId(), TenantConstant.TENANT_ROLE_ADMIN);
+            if (restored == 0) {
                 TenantUser tenantUser = new TenantUser();
                 tenantUser.setTenantId(tenant.getId());
                 tenantUser.setUserId(user.getId());
@@ -87,8 +81,8 @@ public class TenantServiceImpl implements TenantService {
         String name = StringUtils.trimToEmpty(tenantName);
         ThrowUtils.throwIf(name.isEmpty(), ErrorCode.PARAMS_ERROR, "团队名称不能为空");
 
-        long createdCount = tenantRepository.countByOwnerUserIdAndTenantTypeAndIsDelete(
-                loginUser.getId(), TenantConstant.TENANT_TYPE_TEAM, DEFAULT_IS_DELETE);
+        long createdCount = tenantRepository.countByOwnerUserIdAndTenantType(
+                loginUser.getId(), TenantConstant.TENANT_TYPE_TEAM);
         ThrowUtils.throwIf(createdCount >= maxCreateTeams, ErrorCode.OPERATION_ERROR, "创建团队数量已达上限");
 
         Tenant tenant = new Tenant();
@@ -112,7 +106,7 @@ public class TenantServiceImpl implements TenantService {
     @Override
     public List<TenantVO> listMyTenants(Long userId) {
         ThrowUtils.throwIf(userId == null, ErrorCode.PARAMS_ERROR, "用户不存在");
-        List<TenantUser> memberships = tenantUserRepository.findByUserIdAndIsDelete(userId, DEFAULT_IS_DELETE);
+        List<TenantUser> memberships = tenantUserRepository.findByUserId(userId);
         if (memberships.isEmpty()) {
             return new ArrayList<>();
         }
@@ -120,7 +114,7 @@ public class TenantServiceImpl implements TenantService {
         for (TenantUser membership : memberships) {
             tenantIds.add(membership.getTenantId());
         }
-        List<Tenant> tenants = tenantRepository.findByIdInAndIsDelete(tenantIds, DEFAULT_IS_DELETE);
+        List<Tenant> tenants = tenantRepository.findByIdIn(tenantIds);
         Map<Long, Tenant> tenantMap = new HashMap<>();
         for (Tenant tenant : tenants) {
             tenantMap.put(tenant.getId(), tenant);
@@ -143,22 +137,19 @@ public class TenantServiceImpl implements TenantService {
     @Transactional
     public void joinTenant(Long tenantId, Long userId) {
         ThrowUtils.throwIf(tenantId == null || userId == null, ErrorCode.PARAMS_ERROR);
-        Tenant tenant = tenantRepository.findByIdAndIsDelete(tenantId, DEFAULT_IS_DELETE)
+        Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_ERROR, "团队不存在"));
         ThrowUtils.throwIf(TenantConstant.TENANT_TYPE_PERSONAL.equals(tenant.getTenantType()),
                 ErrorCode.NO_AUTH_ERROR, "不能加入个人团队");
 
-        Optional<TenantUser> existing = tenantUserRepository.findByTenantIdAndUserIdAndIsDelete(
-                tenantId, userId, DEFAULT_IS_DELETE);
+        Optional<TenantUser> existing = tenantUserRepository.findByTenantIdAndUserId(
+                tenantId, userId);
         if (existing.isPresent()) {
             return;
         }
-        Optional<TenantUser> history = tenantUserRepository.findByTenantIdAndUserId(tenantId, userId);
-        if (history.isPresent()) {
-            TenantUser tenantUser = history.get();
-            tenantUser.setIsDelete(DEFAULT_IS_DELETE);
-            tenantUser.setRole(TenantConstant.TENANT_ROLE_MEMBER);
-            tenantUserRepository.save(tenantUser);
+        int restored = tenantUserRepository.restoreByTenantIdAndUserId(
+                tenantId, userId, TenantConstant.TENANT_ROLE_MEMBER);
+        if (restored > 0) {
             return;
         }
         TenantUser tenantUser = new TenantUser();
@@ -175,23 +166,21 @@ public class TenantServiceImpl implements TenantService {
     @Transactional
     public void leaveTenant(Long tenantId, Long userId) {
         ThrowUtils.throwIf(tenantId == null || userId == null, ErrorCode.PARAMS_ERROR);
-        TenantUser membership = tenantUserRepository.findByTenantIdAndUserIdAndIsDelete(
-                tenantId, userId, DEFAULT_IS_DELETE).orElseThrow(() -> new BusinessException(ErrorCode.NO_AUTH_ERROR, "未加入该团队"));
+        TenantUser membership = tenantUserRepository.findByTenantIdAndUserId(
+                tenantId, userId).orElseThrow(() -> new BusinessException(ErrorCode.NO_AUTH_ERROR, "未加入该团队"));
 
-        Tenant tenant = tenantRepository.findByIdAndIsDelete(tenantId, DEFAULT_IS_DELETE)
+        Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_ERROR, "团队不存在"));
 
         boolean isAdmin = TenantConstant.TENANT_ROLE_ADMIN.equals(membership.getRole());
-        membership.setIsDelete(1);
-        tenantUserRepository.save(membership);
+        tenantUserRepository.delete(membership);
 
         if (!isAdmin) {
             return;
         }
 
         Optional<TenantUser> nextAdmin = tenantUserRepository
-                .findFirstByTenantIdAndIsDeleteAndUserIdNotOrderByCreateTimeAscIdAsc(
-                        tenantId, DEFAULT_IS_DELETE, userId);
+                .findFirstByTenantIdAndUserIdNotOrderByCreateTimeAscIdAsc(tenantId, userId);
         if (nextAdmin.isPresent()) {
             TenantUser newAdmin = nextAdmin.get();
             newAdmin.setRole(TenantConstant.TENANT_ROLE_ADMIN);
@@ -200,8 +189,7 @@ public class TenantServiceImpl implements TenantService {
             tenant.setOwnerUserId(newAdmin.getUserId());
             tenantRepository.save(tenant);
         } else {
-            tenant.setIsDelete(1);
-            tenantRepository.save(tenant);
+            tenantRepository.delete(tenant);
         }
     }
 
@@ -212,7 +200,7 @@ public class TenantServiceImpl implements TenantService {
     @Transactional
     public void transferAdmin(Long tenantId, Long newAdminUserId, Long operatorUserId) {
         ThrowUtils.throwIf(tenantId == null || newAdminUserId == null || operatorUserId == null, ErrorCode.PARAMS_ERROR);
-        Tenant tenant = tenantRepository.findByIdAndIsDelete(tenantId, DEFAULT_IS_DELETE)
+        Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_ERROR, "团队不存在"));
         ThrowUtils.throwIf(TenantConstant.TENANT_TYPE_PERSONAL.equals(tenant.getTenantType()),
                 ErrorCode.NO_AUTH_ERROR, "个人团队不支持转让");
@@ -221,12 +209,12 @@ public class TenantServiceImpl implements TenantService {
         if (newAdminUserId.equals(operatorUserId)) {
             return;
         }
-        TenantUser newAdmin = tenantUserRepository.findByTenantIdAndUserIdAndIsDelete(
-                tenantId, newAdminUserId, DEFAULT_IS_DELETE)
+        TenantUser newAdmin = tenantUserRepository.findByTenantIdAndUserId(
+                tenantId, newAdminUserId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PARAMS_ERROR, "新管理员不是团队成员"));
 
-        TenantUser currentAdmin = tenantUserRepository.findByTenantIdAndUserIdAndIsDelete(
-                tenantId, operatorUserId, DEFAULT_IS_DELETE)
+        TenantUser currentAdmin = tenantUserRepository.findByTenantIdAndUserId(
+                tenantId, operatorUserId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NO_AUTH_ERROR, "无权限"));
 
         currentAdmin.setRole(TenantConstant.TENANT_ROLE_MEMBER);
@@ -246,7 +234,7 @@ public class TenantServiceImpl implements TenantService {
         if (tenantId == null || userId == null) {
             return false;
         }
-        return tenantUserRepository.findByTenantIdAndUserIdAndIsDelete(tenantId, userId, DEFAULT_IS_DELETE).isPresent();
+        return tenantUserRepository.findByTenantIdAndUserId(tenantId, userId).isPresent();
     }
 
     /**
@@ -257,8 +245,7 @@ public class TenantServiceImpl implements TenantService {
         if (tenantId == null || userId == null) {
             return false;
         }
-        Optional<TenantUser> membership = tenantUserRepository.findByTenantIdAndUserIdAndIsDelete(
-                tenantId, userId, DEFAULT_IS_DELETE);
+        Optional<TenantUser> membership = tenantUserRepository.findByTenantIdAndUserId(tenantId, userId);
         return membership.isPresent() && TenantConstant.TENANT_ROLE_ADMIN.equals(membership.get().getRole());
     }
 
@@ -283,8 +270,8 @@ public class TenantServiceImpl implements TenantService {
      */
     @Override
     public Long getPersonalTenantId(Long userId) {
-        Optional<Tenant> tenant = tenantRepository.findFirstByOwnerUserIdAndTenantTypeAndIsDelete(
-                userId, TenantConstant.TENANT_TYPE_PERSONAL, DEFAULT_IS_DELETE);
+        Optional<Tenant> tenant = tenantRepository.findFirstByOwnerUserIdAndTenantType(
+                userId, TenantConstant.TENANT_TYPE_PERSONAL);
         return tenant.map(Tenant::getId).orElse(null);
     }
 

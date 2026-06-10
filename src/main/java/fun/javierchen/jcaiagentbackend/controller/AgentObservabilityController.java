@@ -192,7 +192,7 @@ public class AgentObservabilityController {
         Long tenantId = requireTenantId();
 
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createTime"));
-        Page<AgentExecutionLog> logs = logRepository.findByTenantIdAndIsDelete(tenantId, 0, pageable);
+        Page<AgentExecutionLog> logs = logRepository.findByTenantId(tenantId, pageable);
 
         Page<ExecutionLogVO> voPage = logs.map(ExecutionLogVO::fromEntity);
         return ResultUtils.success(voPage);

@@ -36,9 +36,7 @@ class QuestionResponseRepositoryTest {
 
     @BeforeEach
     void setUp() {
-        responseRepository.deleteAll();
-        questionRepository.deleteAll();
-        sessionRepository.deleteAll();
+        hardDeleteQuizTables();
 
         testSession = new QuizSession();
         testSession.setTenantId(TENANT_ID);
@@ -62,6 +60,12 @@ class QuestionResponseRepositoryTest {
 
         savedResponse = createResponse(true, 80, 3000);
         entityManager.persistAndFlush(savedResponse);
+    }
+
+    private void hardDeleteQuizTables() {
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM question_response").executeUpdate();
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM quiz_question").executeUpdate();
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM quiz_session").executeUpdate();
     }
 
     private QuestionResponse createResponse(boolean correct, int score, int responseTimeMs) {

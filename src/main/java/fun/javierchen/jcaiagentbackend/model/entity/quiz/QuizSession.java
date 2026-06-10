@@ -5,7 +5,10 @@ import fun.javierchen.jcaiagentbackend.model.entity.enums.QuizStatus;
 import io.hypersistence.utils.hibernate.type.json.JsonBinaryType;
 import jakarta.persistence.*;
 import lombok.Data;
+import org.hibernate.annotations.SoftDelete;
+import org.hibernate.annotations.SoftDeleteType;
 import org.hibernate.annotations.Type;
+import org.hibernate.type.NumericBooleanConverter;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -28,6 +31,7 @@ import java.util.UUID;
         @Index(name = "idx_quiz_session_status", columnList = "status"),
         @Index(name = "idx_quiz_session_user_time", columnList = "tenant_id, user_id, create_time")
 })
+@SoftDelete(strategy = SoftDeleteType.DELETED, columnName = "is_delete", converter = NumericBooleanConverter.class)
 @Data
 @EntityListeners(AuditingEntityListener.class)
 public class QuizSession {
@@ -118,7 +122,7 @@ public class QuizSession {
     /**
      * 软删除标记 (0: 未删除, 1: 已删除)
      */
-    @Column(name = "is_delete", nullable = false)
+    @Column(name = "is_delete", nullable = false, insertable = false, updatable = false)
     private Integer isDelete = 0;
 
     // ==================== 关联关系 ====================

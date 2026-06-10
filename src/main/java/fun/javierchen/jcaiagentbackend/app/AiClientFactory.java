@@ -54,6 +54,10 @@ public class AiClientFactory {
         return promptTemplateService.render(scene.getUserPrompt(), promptParams);
     }
 
+    public String renderPromptTemplate(String promptLocation, Map<String, Object> promptParams) {
+        return promptTemplateService.render(promptLocation, promptParams);
+    }
+
     private ChatOptions buildOptions(AiModelDefinition model,
                                      AiRuntimeProperties.SceneProperties scene) {
         Double temperature = scene.getTemperature() != null ? scene.getTemperature() : model.temperature();

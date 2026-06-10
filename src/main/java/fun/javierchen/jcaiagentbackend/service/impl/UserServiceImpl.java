@@ -42,7 +42,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
 
-    private static final int DEFAULT_IS_DELETE = 0;
     private static final int MIN_ACCOUNT_LENGTH = 4;
     private static final int MIN_PASSWORD_LENGTH = 8;
     private static final int MAX_PAGE_SIZE = 50;
@@ -69,7 +68,7 @@ public class UserServiceImpl implements UserService {
         validateAccount(userAccount);
         validatePassword(userPassword);
         ThrowUtils.throwIf(!userPassword.equals(checkPassword), ErrorCode.PARAMS_ERROR, "Passwords do not match");
-        ThrowUtils.throwIf(userRepository.existsByUserAccountAndIsDelete(userAccount, DEFAULT_IS_DELETE),
+        ThrowUtils.throwIf(userRepository.existsByUserAccount(userAccount),
                 ErrorCode.PARAMS_ERROR, "Account already exists");
 
         User user = new User();
@@ -77,7 +76,6 @@ public class UserServiceImpl implements UserService {
         user.setUserPassword(passwordEncoder.encode(userPassword));
         user.setUserName(StringUtils.trimToNull(request.getUserName()));
         user.setUserRole(UserConstant.DEFAULT_ROLE);
-        user.setIsDelete(DEFAULT_IS_DELETE);
 
         userRepository.save(user);
         tenantService.ensurePersonalTenant(user);
@@ -94,7 +92,7 @@ public class UserServiceImpl implements UserService {
                 ErrorCode.PARAMS_ERROR, "Account and password are required");
         validateAccount(userAccount);
 
-        User user = userRepository.findByUserAccountAndIsDelete(userAccount, DEFAULT_IS_DELETE)
+        User user = userRepository.findByUserAccount(userAccount)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PARAMS_ERROR, "Invalid credentials"));
 
         ThrowUtils.throwIf(!passwordEncoder.matches(userPassword, user.getUserPassword()),
@@ -134,7 +132,7 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException(ErrorCode.NOT_LOGIN_ERROR);
         }
         Long userId = parseUserId(userIdObj);
-        User user = userRepository.findByIdAndIsDelete(userId, DEFAULT_IS_DELETE)
+        User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_LOGIN_ERROR));
         ThrowUtils.throwIf(UserConstant.BAN_ROLE.equals(user.getUserRole()),
                 ErrorCode.FORBIDDEN_ERROR, "User is banned");
@@ -184,7 +182,7 @@ public class UserServiceImpl implements UserService {
                 ErrorCode.PARAMS_ERROR, "Account and password are required");
         validateAccount(userAccount);
         validatePassword(userPassword);
-        ThrowUtils.throwIf(userRepository.existsByUserAccountAndIsDelete(userAccount, DEFAULT_IS_DELETE),
+        ThrowUtils.throwIf(userRepository.existsByUserAccount(userAccount),
                 ErrorCode.PARAMS_ERROR, "Account already exists");
 
         String role = StringUtils.trimToNull(request.getUserRole());
@@ -203,7 +201,6 @@ public class UserServiceImpl implements UserService {
         user.setUserRole(role);
         user.setUnionId(StringUtils.trimToNull(request.getUnionId()));
         user.setMpOpenId(StringUtils.trimToNull(request.getMpOpenId()));
-        user.setIsDelete(DEFAULT_IS_DELETE);
 
         userRepository.save(user);
         return user.getId();
@@ -215,7 +212,7 @@ public class UserServiceImpl implements UserService {
         ThrowUtils.throwIf(request == null || request.getId() == null || request.getId() <= 0,
                 ErrorCode.PARAMS_ERROR, "User id is required");
 
-        User user = userRepository.findByIdAndIsDelete(request.getId(), DEFAULT_IS_DELETE)
+        User user = userRepository.findById(request.getId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_ERROR, "User not found"));
 
         if (request.getUserAccount() != null) {
@@ -223,7 +220,7 @@ public class UserServiceImpl implements UserService {
             ThrowUtils.throwIf(StringUtils.isBlank(userAccount), ErrorCode.PARAMS_ERROR, "Account is required");
             validateAccount(userAccount);
             if (!userAccount.equals(user.getUserAccount())
-                    && userRepository.existsByUserAccountAndIsDelete(userAccount, DEFAULT_IS_DELETE)) {
+                    && userRepository.existsByUserAccount(userAccount)) {
                 throw new BusinessException(ErrorCode.PARAMS_ERROR, "Account already exists");
             }
             user.setUserAccount(userAccount);
@@ -266,17 +263,16 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public boolean deleteUser(long id) {
         ThrowUtils.throwIf(id <= 0, ErrorCode.PARAMS_ERROR, "User id is required");
-        User user = userRepository.findByIdAndIsDelete(id, DEFAULT_IS_DELETE)
+        User user = userRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_ERROR, "User not found"));
-        user.setIsDelete(1);
-        userRepository.save(user);
+        userRepository.delete(user);
         return true;
     }
 
     @Override
     public UserVO getUserVOById(long id) {
         ThrowUtils.throwIf(id <= 0, ErrorCode.PARAMS_ERROR, "User id is required");
-        User user = userRepository.findByIdAndIsDelete(id, DEFAULT_IS_DELETE)
+        User user = userRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_ERROR, "User not found"));
         return getUserVO(user);
     }
@@ -307,7 +303,7 @@ public class UserServiceImpl implements UserService {
         ThrowUtils.throwIf(request == null, ErrorCode.PARAMS_ERROR);
         ThrowUtils.throwIf(loginUser == null, ErrorCode.NOT_LOGIN_ERROR);
 
-        User user = userRepository.findByIdAndIsDelete(loginUser.getId(), DEFAULT_IS_DELETE)
+        User user = userRepository.findById(loginUser.getId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_ERROR, "User not found"));
 
         if (request.getUserName() != null) {
@@ -393,7 +389,6 @@ public class UserServiceImpl implements UserService {
             if (StringUtils.isNotBlank(request.getUserRole())) {
                 predicates.add(cb.equal(root.get("userRole"), request.getUserRole().trim()));
             }
-            predicates.add(cb.equal(root.get("isDelete"), DEFAULT_IS_DELETE));
             return cb.and(predicates.toArray(new Predicate[0]));
         };
     }

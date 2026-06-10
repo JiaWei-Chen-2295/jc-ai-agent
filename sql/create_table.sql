@@ -14,7 +14,8 @@ CREATE TABLE  IF NOT EXISTS study_friend_document (
                                        error_message   TEXT,
 
                                        created_at      TIMESTAMP NOT NULL DEFAULT NOW(),
-                                       updated_at      TIMESTAMP NOT NULL DEFAULT NOW()
+                                       updated_at      TIMESTAMP NOT NULL DEFAULT NOW(),
+                                       is_delete       SMALLINT NOT NULL DEFAULT 0
 );
 
 CREATE INDEX idx_study_friend_document_status
@@ -25,6 +26,9 @@ CREATE INDEX idx_study_friend_document_tenant_status
     ON study_friend_document(tenant_id, status);
 CREATE INDEX idx_study_friend_document_tenant_owner
     ON study_friend_document(tenant_id, owner_user_id);
+CREATE INDEX IF NOT EXISTS idx_study_friend_document_active
+    ON study_friend_document(id)
+    WHERE is_delete = 0;
 --
 -- 
 -- 用户表

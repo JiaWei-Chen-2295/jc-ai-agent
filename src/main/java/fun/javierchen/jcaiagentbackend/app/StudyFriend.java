@@ -2,7 +2,9 @@ package fun.javierchen.jcaiagentbackend.app;
 
 import fun.javierchen.jcaiagentbackend.advisor.AgentLoggerAdvisor;
 import fun.javierchen.jcaiagentbackend.chatmemory.FileBasedChatMemory;
+import fun.javierchen.jcaiagentbackend.rag.model.enums.DocumentStatus;
 import fun.javierchen.jcaiagentbackend.rag.retrieval.HybridSearchVectorStore;
+import fun.javierchen.jcaiagentbackend.repository.StudyFriendDocumentRepository;
 import fun.javierchen.jcaiagentbackend.websearch.FirecrawlMcpSearchService;
 import fun.javierchen.jcaiagentbackend.websearch.FirecrawlSearchResult;
 import fun.javierchen.jcaiagentbackend.websearch.WebSearchProperties;
@@ -37,19 +39,34 @@ public class StudyFriend {
     private final AiClientFactory aiClientFactory;
     private final FirecrawlMcpSearchService firecrawlMcpSearchService;
     private final WebSearchProperties webSearchProperties;
+    private final StudyFriendDocumentRepository studyFriendDocumentRepository;
 
     private static final int RAG_TOP_K = 3;
     private static final double RAG_SIMILARITY_THRESHOLD = 0.50;
+    private static final String WEB_SEARCH_WITH_SOURCES_PROMPT =
+            "classpath:prompts/study-friend/web-search-with-sources.st";
+    private static final String WEB_SEARCH_WITHOUT_SOURCES_PROMPT =
+            "classpath:prompts/study-friend/web-search-without-sources.st";
+    private static final String DOCUMENT_CONTEXT_NO_TENANT_PROMPT =
+            "classpath:prompts/study-friend/document-context-no-tenant.st";
+    private static final String DOCUMENT_CONTEXT_EMPTY_PROMPT =
+            "classpath:prompts/study-friend/document-context-empty.st";
+    private static final String DOCUMENT_CONTEXT_PENDING_PROMPT =
+            "classpath:prompts/study-friend/document-context-pending.st";
+    private static final String DOCUMENT_CONTEXT_READY_PROMPT =
+            "classpath:prompts/study-friend/document-context-ready.st";
     private static final List<String> RAG_SKIP_KEYWORDS = List.of(
             "出一个题", "出一道题", "出题", "考察我", "考考我", "练习题", "给我一道题", "测试我"
     );
 
     public StudyFriend(AiClientFactory aiClientFactory,
                        FirecrawlMcpSearchService firecrawlMcpSearchService,
-                       WebSearchProperties webSearchProperties) {
+                       WebSearchProperties webSearchProperties,
+                       StudyFriendDocumentRepository studyFriendDocumentRepository) {
         this.aiClientFactory = aiClientFactory;
         this.firecrawlMcpSearchService = firecrawlMcpSearchService;
         this.webSearchProperties = webSearchProperties;
+        this.studyFriendDocumentRepository = studyFriendDocumentRepository;
         String memoryDir = System.getProperty("user.dir") + File.separator + "tmp" + File.separator + "chat_memory";
         this.chatMemory = new FileBasedChatMemory(memoryDir);
     }
@@ -92,9 +109,10 @@ public class StudyFriend {
     public StudyFriendStreamResult doChatWithRAGStream(String chatMessage, String chatId, Long tenantId, String modelId, boolean webSearchEnabled) {
         FirecrawlSearchResult searchResult = resolveWebSearch(webSearchEnabled, chatMessage);
         String promptMessage = buildUserPrompt(chatMessage, searchResult);
-        ChatClient client = buildChatClient(modelId, searchResult);
+        DocumentKnowledgeContext documentContext = resolveDocumentKnowledgeContext(tenantId);
+        ChatClient client = buildChatClient(modelId, searchResult, documentContext);
         Flux<String> contentStream;
-        if (shouldUseRag(chatMessage)) {
+        if (shouldUseRag(chatMessage) && documentContext.hasIndexedDocuments()) {
             contentStream = client.prompt().user(promptMessage)
                     .advisors(advisor -> advisor.param(ChatMemory.CONVERSATION_ID, chatId))
                     .advisors(new AgentLoggerAdvisor())
@@ -149,12 +167,18 @@ public class StudyFriend {
      * 根据 modelId 从注册中心解析 ChatModel，并构建轻量级 ChatClient
      * （ChatMemory 在所有模型间共享，按 chatId 隔离对话上下文，切换模型后记忆不丢失）
      */
-    private ChatClient buildChatClient(String modelId, FirecrawlSearchResult searchResult) {
-        String webSearchInstruction = searchResult.hasSources()
-                ? "如果系统附带了联网搜索结果，请优先结合这些网页资料回答，并保持结论最新、准确。"
-                : "";
+    private ChatClient buildChatClient(String modelId,
+                                       FirecrawlSearchResult searchResult,
+                                       DocumentKnowledgeContext documentContext) {
+        String webSearchInstruction = aiClientFactory.renderPromptTemplate(
+                searchResult.hasSources() ? WEB_SEARCH_WITH_SOURCES_PROMPT : WEB_SEARCH_WITHOUT_SOURCES_PROMPT,
+                Map.of()
+        );
         return aiClientFactory.builder(AiScenes.STUDY_FRIEND_CHAT, modelId,
-                        Map.of("web_search_instruction", webSearchInstruction))
+                        Map.of(
+                                "web_search_instruction", webSearchInstruction,
+                                "document_context_instruction", documentContext.instruction()
+                        ))
                 .defaultAdvisors(
                         MessageChatMemoryAdvisor.builder(chatMemory).build(),
                         new AgentLoggerAdvisor()
@@ -169,9 +193,10 @@ public class StudyFriend {
     private StudyFriendChatResult call(String chatMessage, String chatId, Long tenantId, String modelId, boolean webSearchEnabled) {
         FirecrawlSearchResult searchResult = resolveWebSearch(webSearchEnabled, chatMessage);
         String promptMessage = buildUserPrompt(chatMessage, searchResult);
-        ChatClient client = buildChatClient(modelId, searchResult);
+        DocumentKnowledgeContext documentContext = resolveDocumentKnowledgeContext(tenantId);
+        ChatClient client = buildChatClient(modelId, searchResult, documentContext);
         ChatResponse chatResponse;
-        if (shouldUseRag(chatMessage)) {
+        if (shouldUseRag(chatMessage) && documentContext.hasIndexedDocuments()) {
             chatResponse = client.prompt().user(promptMessage)
                     .advisors(advisor -> advisor.param(ChatMemory.CONVERSATION_ID, chatId))
                     .advisors(new AgentLoggerAdvisor())
@@ -186,6 +211,38 @@ public class StudyFriend {
         String content = chatResponse.getResult().getOutput().getText();
         log.info("ai content: {}", content);
         return new StudyFriendChatResult(content, searchResult.hasSources(), searchResult.sources());
+    }
+
+    private DocumentKnowledgeContext resolveDocumentKnowledgeContext(Long tenantId) {
+        if (tenantId == null) {
+            return new DocumentKnowledgeContext(
+                    aiClientFactory.renderPromptTemplate(DOCUMENT_CONTEXT_NO_TENANT_PROMPT, Map.of()),
+                    false
+            );
+        }
+
+        long totalDocumentCount = studyFriendDocumentRepository.countByTenantId(tenantId);
+        long indexedDocumentCount = studyFriendDocumentRepository.countByTenantIdAndStatus(tenantId, DocumentStatus.INDEXED);
+        Map<String, Object> promptParams = Map.of(
+                "total_document_count", totalDocumentCount,
+                "indexed_document_count", indexedDocumentCount
+        );
+        if (indexedDocumentCount > 0) {
+            return new DocumentKnowledgeContext(
+                    aiClientFactory.renderPromptTemplate(DOCUMENT_CONTEXT_READY_PROMPT, promptParams),
+                    true
+            );
+        }
+        if (totalDocumentCount > 0) {
+            return new DocumentKnowledgeContext(
+                    aiClientFactory.renderPromptTemplate(DOCUMENT_CONTEXT_PENDING_PROMPT, promptParams),
+                    false
+            );
+        }
+        return new DocumentKnowledgeContext(
+                aiClientFactory.renderPromptTemplate(DOCUMENT_CONTEXT_EMPTY_PROMPT, promptParams),
+                false
+        );
     }
 
     private FirecrawlSearchResult resolveWebSearch(boolean webSearchEnabled, String chatMessage) {
@@ -229,5 +286,8 @@ public class StudyFriend {
         return RetrievalAugmentationAdvisor.builder()
                 .documentRetriever(builder.build())
                 .build();
+    }
+
+    private record DocumentKnowledgeContext(String instruction, boolean hasIndexedDocuments) {
     }
 }

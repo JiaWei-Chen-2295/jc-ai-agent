@@ -29,7 +29,9 @@
 |:---|:---|:---:|
 | [stage/08-todo.md](./stage/08-todo.md) | Backlog | 🟡 |
 | [stage/10-流式语音模块.md](./stage/10-流式语音模块.md) | 流式语音 | 🟡 |
+| [stage/11-Spring-AI生产级可观测性调研报告.md](./stage/11-Spring-AI生产级可观测性调研报告.md) | Prometheus / Micrometer 可观测性调研 | 📋 |
 | [stage/12-AI模型配置DB与YAML混合规划.md](./stage/12-AI模型配置DB与YAML混合规划.md) | AI 模型配置 DB + YAML 混合管理 | 🟡 |
+| [stage/13-业务流程与代码对齐.md](./stage/13-业务流程与代码对齐.md) | 业务流程与代码对齐 | 📋 |
 | [stage/07-RAG检索可观测前端对接文档.md](./stage/07-RAG检索可观测前端对接文档.md) | RAG Trace 联调 | ✅ 联调用 |
 | [stage/09-StudyFriend联网搜索前端对接文档.md](./stage/09-StudyFriend联网搜索前端对接文档.md) | 联网搜索联调 | ✅ 联调用 |
 | [stage/03-resume.md](./stage/03-resume.md) | 简历素材 | 参考 |

@@ -2,34 +2,48 @@ package fun.javierchen.jcaiagentbackend.repository;
 
 import fun.javierchen.jcaiagentbackend.model.entity.TenantUser;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
 
 public interface TenantUserRepository extends JpaRepository<TenantUser, Long> {
 
-    /**
-     * Find membership by tenant and user (not deleted).
-     */
-    Optional<TenantUser> findByTenantIdAndUserIdAndIsDelete(Long tenantId, Long userId, Integer isDelete);
+    Optional<TenantUser> findByTenantIdAndUserId(Long tenantId, Long userId);
 
     /**
      * Find membership by tenant and user (including history).
      */
-    Optional<TenantUser> findByTenantIdAndUserId(Long tenantId, Long userId);
+    @Query(value = """
+            SELECT *
+            FROM tenant_user
+            WHERE tenant_id = :tenantId AND user_id = :userId
+            LIMIT 1
+            """, nativeQuery = true)
+    Optional<TenantUser> findIncludingDeletedByTenantIdAndUserId(
+            @Param("tenantId") Long tenantId,
+            @Param("userId") Long userId);
 
-    /**
-     * List memberships for a user (not deleted).
-     */
-    List<TenantUser> findByUserIdAndIsDelete(Long userId, Integer isDelete);
+    @Modifying
+    @Transactional
+    @Query(value = """
+            UPDATE tenant_user
+            SET is_delete = 0,
+                role = :role,
+                update_time = CURRENT_TIMESTAMP
+            WHERE tenant_id = :tenantId AND user_id = :userId
+            """, nativeQuery = true)
+    int restoreByTenantIdAndUserId(
+            @Param("tenantId") Long tenantId,
+            @Param("userId") Long userId,
+            @Param("role") String role);
 
-    /**
-     * Find next admin candidate by join order.
-     */
-    Optional<TenantUser> findFirstByTenantIdAndIsDeleteAndUserIdNotOrderByCreateTimeAscIdAsc(Long tenantId, Integer isDelete, Long userId);
+    List<TenantUser> findByUserId(Long userId);
 
-    /**
-     * List all tenant members by join order.
-     */
-    List<TenantUser> findByTenantIdAndIsDeleteOrderByCreateTimeAscIdAsc(Long tenantId, Integer isDelete);
+    Optional<TenantUser> findFirstByTenantIdAndUserIdNotOrderByCreateTimeAscIdAsc(Long tenantId, Long userId);
+
+    List<TenantUser> findByTenantIdOrderByCreateTimeAscIdAsc(Long tenantId);
 }

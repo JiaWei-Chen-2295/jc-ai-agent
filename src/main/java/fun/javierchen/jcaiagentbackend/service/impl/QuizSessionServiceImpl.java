@@ -378,8 +378,7 @@ public class QuizSessionServiceImpl implements QuizSessionService {
             throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "无权删除此会话");
         }
 
-        session.setIsDelete(1);
-        sessionRepository.save(session);
+        sessionRepository.delete(session);
         return true;
     }
 
@@ -392,7 +391,7 @@ public class QuizSessionServiceImpl implements QuizSessionService {
 
         Page<QuizSession> page;
         if (request.getStatus() != null) {
-            page = sessionRepository.findByUserIdAndIsDelete(userId, 0, pageable);
+            page = sessionRepository.findByUserIdAndStatus(userId, request.getStatus(), pageable);
         } else {
             page = sessionRepository.findActiveByUserId(userId, pageable);
         }

@@ -11,6 +11,9 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import lombok.Data;
+import org.hibernate.annotations.SoftDelete;
+import org.hibernate.annotations.SoftDeleteType;
+import org.hibernate.type.NumericBooleanConverter;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -18,6 +21,7 @@ import java.time.ZoneId;
 
 @Entity
 @Table(name = "\"user\"")
+@SoftDelete(strategy = SoftDeleteType.DELETED, columnName = "is_delete", converter = NumericBooleanConverter.class)
 @Data
 public class User {
 
@@ -56,7 +60,7 @@ public class User {
     @Column(name = "update_time", nullable = false)
     private OffsetDateTime updateTime;
 
-    @Column(name = "is_delete", nullable = false)
+    @Column(name = "is_delete", nullable = false, insertable = false, updatable = false)
     private Integer isDelete;
 
     @PrePersist

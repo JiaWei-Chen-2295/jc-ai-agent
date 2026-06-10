@@ -25,40 +25,34 @@ public interface QuizQuestionRepository extends JpaRepository<QuizQuestion, UUID
     // ==================== 基本查询 ====================
 
     /**
-     * 根据ID查询未删除的题目
-     */
-    Optional<QuizQuestion> findByIdAndIsDelete(UUID id, Integer isDelete);
-
-    /**
      * 根据ID查询未删除的题目 (默认)
      */
     default Optional<QuizQuestion> findActiveById(UUID id) {
-        return findByIdAndIsDelete(id, 0);
+        return findById(id);
     }
 
     /**
      * 查询会话的所有题目 (按题号排序)
      */
-    List<QuizQuestion> findBySessionIdAndIsDeleteOrderByQuestionNoAsc(UUID sessionId, Integer isDelete);
+    List<QuizQuestion> findBySessionIdOrderByQuestionNoAsc(UUID sessionId);
 
     /**
      * 查询会话的所有题目 (默认未删除)
      */
     default List<QuizQuestion> findActiveBySessionId(UUID sessionId) {
-        return findBySessionIdAndIsDeleteOrderByQuestionNoAsc(sessionId, 0);
+        return findBySessionIdOrderByQuestionNoAsc(sessionId);
     }
 
     /**
      * 查询会话指定题号的题目
      */
-    Optional<QuizQuestion> findBySessionIdAndQuestionNoAndIsDelete(
-            UUID sessionId, Integer questionNo, Integer isDelete);
+    Optional<QuizQuestion> findBySessionIdAndQuestionNo(UUID sessionId, Integer questionNo);
 
     /**
      * 查询会话指定题号的题目 (默认)
      */
     default Optional<QuizQuestion> findActiveBySessionIdAndQuestionNo(UUID sessionId, Integer questionNo) {
-        return findBySessionIdAndQuestionNoAndIsDelete(sessionId, questionNo, 0);
+        return findBySessionIdAndQuestionNo(sessionId, questionNo);
     }
 
     // ==================== 按类型/难度查询 ====================
@@ -66,40 +60,38 @@ public interface QuizQuestionRepository extends JpaRepository<QuizQuestion, UUID
     /**
      * 查询指定类型的题目
      */
-    List<QuizQuestion> findBySessionIdAndQuestionTypeAndIsDelete(
-            UUID sessionId, QuestionType questionType, Integer isDelete);
+    List<QuizQuestion> findBySessionIdAndQuestionType(UUID sessionId, QuestionType questionType);
 
     /**
      * 查询指定难度的题目
      */
-    List<QuizQuestion> findBySessionIdAndDifficultyAndIsDelete(
-            UUID sessionId, Difficulty difficulty, Integer isDelete);
+    List<QuizQuestion> findBySessionIdAndDifficulty(UUID sessionId, Difficulty difficulty);
 
     /**
      * 查询指定类型和难度的题目
      */
-    List<QuizQuestion> findBySessionIdAndQuestionTypeAndDifficultyAndIsDelete(
-            UUID sessionId, QuestionType questionType, Difficulty difficulty, Integer isDelete);
+    List<QuizQuestion> findBySessionIdAndQuestionTypeAndDifficulty(
+            UUID sessionId, QuestionType questionType, Difficulty difficulty);
 
     // ==================== 按知识点查询 ====================
 
     /**
      * 查询关联特定知识点的题目
      */
-    List<QuizQuestion> findByRelatedConceptAndIsDelete(String relatedConcept, Integer isDelete);
+    List<QuizQuestion> findByRelatedConcept(String relatedConcept);
 
     /**
      * 查询关联特定知识点的题目 (默认)
      */
     default List<QuizQuestion> findActiveByRelatedConcept(String relatedConcept) {
-        return findByRelatedConceptAndIsDelete(relatedConcept, 0);
+        return findByRelatedConcept(relatedConcept);
     }
 
     /**
      * 模糊查询知识点
      */
     @Query("SELECT q FROM QuizQuestion q " +
-            "WHERE q.relatedConcept LIKE %:concept% AND q.isDelete = 0")
+            "WHERE q.relatedConcept LIKE %:concept%")
     List<QuizQuestion> findByRelatedConceptContaining(@Param("concept") String concept);
 
     /**
@@ -107,8 +99,7 @@ public interface QuizQuestionRepository extends JpaRepository<QuizQuestion, UUID
      */
     @Query("SELECT q FROM QuizQuestion q " +
             "WHERE q.session.id = :sessionId " +
-            "AND q.relatedConcept = :concept " +
-            "AND q.isDelete = 0")
+            "AND q.relatedConcept = :concept")
     List<QuizQuestion> findBySessionIdAndRelatedConcept(
             @Param("sessionId") UUID sessionId,
             @Param("concept") String concept);
@@ -118,13 +109,13 @@ public interface QuizQuestionRepository extends JpaRepository<QuizQuestion, UUID
     /**
      * 统计会话的题目数量
      */
-    long countBySessionIdAndIsDelete(UUID sessionId, Integer isDelete);
+    long countBySessionId(UUID sessionId);
 
     /**
      * 统计会话的题目数量 (默认)
      */
     default long countActiveBySessionId(UUID sessionId) {
-        return countBySessionIdAndIsDelete(sessionId, 0);
+        return countBySessionId(sessionId);
     }
 
     /**
@@ -153,7 +144,7 @@ public interface QuizQuestionRepository extends JpaRepository<QuizQuestion, UUID
      * 获取会话中的最大题号
      */
     @Query("SELECT COALESCE(MAX(q.questionNo), 0) FROM QuizQuestion q " +
-            "WHERE q.session.id = :sessionId AND q.isDelete = 0")
+            "WHERE q.session.id = :sessionId")
     Integer findMaxQuestionNoBySessionId(@Param("sessionId") UUID sessionId);
 
     // ==================== 来源查询 ====================
@@ -161,17 +152,17 @@ public interface QuizQuestionRepository extends JpaRepository<QuizQuestion, UUID
     /**
      * 查询来自特定文档的题目
      */
-    List<QuizQuestion> findBySourceDocIdAndIsDelete(Long sourceDocId, Integer isDelete);
+    List<QuizQuestion> findBySourceDocId(Long sourceDocId);
 
     /**
      * 查询来自特定向量块的题目
      */
-    Optional<QuizQuestion> findBySourceChunkIdAndIsDelete(UUID sourceChunkId, Integer isDelete);
+    Optional<QuizQuestion> findBySourceChunkId(UUID sourceChunkId);
 
     /**
      * 分页查询租户的所有题目
      */
-    Page<QuizQuestion> findByTenantIdAndIsDelete(Long tenantId, Integer isDelete, Pageable pageable);
+    Page<QuizQuestion> findByTenantId(Long tenantId, Pageable pageable);
 
     // ==================== 复杂查询 ====================
 
@@ -180,7 +171,7 @@ public interface QuizQuestionRepository extends JpaRepository<QuizQuestion, UUID
      */
     @Query("SELECT q FROM QuizQuestion q " +
             "JOIN q.session s " +
-            "WHERE s.userId = :userId AND q.isDelete = 0 " +
+            "WHERE s.userId = :userId " +
             "ORDER BY q.createTime DESC")
     List<QuizQuestion> findByUserId(@Param("userId") Long userId, Pageable pageable);
 
@@ -188,7 +179,7 @@ public interface QuizQuestionRepository extends JpaRepository<QuizQuestion, UUID
      * 查询特定知识点的题目数量
      */
     @Query("SELECT q.relatedConcept, COUNT(q) FROM QuizQuestion q " +
-            "WHERE q.session.userId = :userId AND q.isDelete = 0 " +
+            "WHERE q.session.userId = :userId " +
             "GROUP BY q.relatedConcept " +
             "ORDER BY COUNT(q) DESC")
     List<Object[]> countByConceptForUser(@Param("userId") Long userId);

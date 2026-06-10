@@ -32,7 +32,7 @@ class UnmasteredKnowledgeRepositoryTest {
 
     @BeforeEach
     void setUp() {
-        repository.deleteAll();
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM unmastered_knowledge").executeUpdate();
         savedGap = createKnowledgeGap("多线程同步", GapType.CONCEPTUAL, Severity.MEDIUM, 2);
         entityManager.persistAndFlush(savedGap);
     }

@@ -24,68 +24,60 @@ public interface AgentExecutionLogRepository extends JpaRepository<AgentExecutio
     // ==================== 基本查询 ====================
 
     /**
-     * 根据ID查询未删除的日志
-     */
-    Optional<AgentExecutionLog> findByIdAndIsDelete(UUID id, Integer isDelete);
-
-    /**
      * 根据ID查询未删除的日志 (默认)
      */
     default Optional<AgentExecutionLog> findActiveById(UUID id) {
-        return findByIdAndIsDelete(id, 0);
+        return findById(id);
     }
 
     /**
      * 查询会话的所有执行日志 (按迭代次数和阶段排序)
      */
-    List<AgentExecutionLog> findBySessionIdAndIsDeleteOrderByIterationAscPhaseAsc(
-            UUID sessionId, Integer isDelete);
+    List<AgentExecutionLog> findBySessionIdOrderByIterationAscPhaseAsc(UUID sessionId);
 
     /**
      * 查询会话的所有执行日志 (默认)
      */
     default List<AgentExecutionLog> findActiveBySessionId(UUID sessionId) {
-        return findBySessionIdAndIsDeleteOrderByIterationAscPhaseAsc(sessionId, 0);
+        return findBySessionIdOrderByIterationAscPhaseAsc(sessionId);
     }
 
     /**
      * 查询会话指定迭代的日志
      */
-    List<AgentExecutionLog> findBySessionIdAndIterationAndIsDelete(
-            UUID sessionId, Integer iteration, Integer isDelete);
+    List<AgentExecutionLog> findBySessionIdAndIteration(UUID sessionId, Integer iteration);
 
     /**
      * 查询会话指定迭代的日志 (默认)
      */
     default List<AgentExecutionLog> findActiveBySessionIdAndIteration(UUID sessionId, Integer iteration) {
-        return findBySessionIdAndIterationAndIsDelete(sessionId, iteration, 0);
+        return findBySessionIdAndIteration(sessionId, iteration);
     }
 
     /**
      * 查询会话指定阶段的日志
      */
-    List<AgentExecutionLog> findBySessionIdAndPhaseAndIsDelete(
-            UUID sessionId, AgentPhase phase, Integer isDelete);
+    List<AgentExecutionLog> findBySessionIdAndPhase(UUID sessionId, AgentPhase phase);
 
     /**
      * 查询会话的 THOUGHT 阶段日志
      */
     default List<AgentExecutionLog> findThoughtsBySessionId(UUID sessionId) {
-        return findBySessionIdAndPhaseAndIsDelete(sessionId, AgentPhase.THOUGHT, 0);
+        return findBySessionIdAndPhase(sessionId, AgentPhase.THOUGHT);
     }
 
     /**
      * 查询会话的 ACTION 阶段日志
      */
     default List<AgentExecutionLog> findActionsBySessionId(UUID sessionId) {
-        return findBySessionIdAndPhaseAndIsDelete(sessionId, AgentPhase.ACTION, 0);
+        return findBySessionIdAndPhase(sessionId, AgentPhase.ACTION);
     }
 
     /**
      * 查询会话的 OBSERVATION 阶段日志
      */
     default List<AgentExecutionLog> findObservationsBySessionId(UUID sessionId) {
-        return findBySessionIdAndPhaseAndIsDelete(sessionId, AgentPhase.OBSERVATION, 0);
+        return findBySessionIdAndPhase(sessionId, AgentPhase.OBSERVATION);
     }
 
     // ==================== 按工具名称查询 ====================
@@ -93,14 +85,13 @@ public interface AgentExecutionLogRepository extends JpaRepository<AgentExecutio
     /**
      * 查询会话中特定工具的执行日志
      */
-    List<AgentExecutionLog> findBySessionIdAndToolNameAndIsDelete(
-            UUID sessionId, String toolName, Integer isDelete);
+    List<AgentExecutionLog> findBySessionIdAndToolName(UUID sessionId, String toolName);
 
     /**
      * 查询会话中特定工具的执行日志 (默认)
      */
     default List<AgentExecutionLog> findActiveBySessionIdAndToolName(UUID sessionId, String toolName) {
-        return findBySessionIdAndToolNameAndIsDelete(sessionId, toolName, 0);
+        return findBySessionIdAndToolName(sessionId, toolName);
     }
 
     /**
@@ -108,8 +99,7 @@ public interface AgentExecutionLogRepository extends JpaRepository<AgentExecutio
      */
     @Query("SELECT DISTINCT log.toolName FROM AgentExecutionLog log " +
             "WHERE log.session.id = :sessionId " +
-            "AND log.toolName IS NOT NULL " +
-            "AND log.isDelete = 0")
+            "AND log.toolName IS NOT NULL")
     List<String> findDistinctToolNamesBySessionId(@Param("sessionId") UUID sessionId);
 
     // ==================== 统计查询 ====================
@@ -117,20 +107,20 @@ public interface AgentExecutionLogRepository extends JpaRepository<AgentExecutio
     /**
      * 统计会话的日志条数
      */
-    long countBySessionIdAndIsDelete(UUID sessionId, Integer isDelete);
+    long countBySessionId(UUID sessionId);
 
     /**
      * 统计会话的日志条数 (默认)
      */
     default long countActiveBySessionId(UUID sessionId) {
-        return countBySessionIdAndIsDelete(sessionId, 0);
+        return countBySessionId(sessionId);
     }
 
     /**
      * 统计会话的迭代次数
      */
     @Query("SELECT COALESCE(MAX(log.iteration), 0) FROM AgentExecutionLog log " +
-            "WHERE log.session.id = :sessionId AND log.isDelete = 0")
+            "WHERE log.session.id = :sessionId")
     Integer findMaxIterationBySessionId(@Param("sessionId") UUID sessionId);
 
     /**
@@ -163,8 +153,7 @@ public interface AgentExecutionLogRepository extends JpaRepository<AgentExecutio
      */
     @Query("SELECT AVG(log.executionTimeMs) FROM AgentExecutionLog log " +
             "WHERE log.session.id = :sessionId " +
-            "AND log.executionTimeMs IS NOT NULL " +
-            "AND log.isDelete = 0")
+            "AND log.executionTimeMs IS NOT NULL")
     Double findAvgExecutionTimeBySessionId(@Param("sessionId") UUID sessionId);
 
     /**
@@ -172,8 +161,7 @@ public interface AgentExecutionLogRepository extends JpaRepository<AgentExecutio
      */
     @Query("SELECT SUM(log.executionTimeMs) FROM AgentExecutionLog log " +
             "WHERE log.session.id = :sessionId " +
-            "AND log.executionTimeMs IS NOT NULL " +
-            "AND log.isDelete = 0")
+            "AND log.executionTimeMs IS NOT NULL")
     Long findTotalExecutionTimeBySessionId(@Param("sessionId") UUID sessionId);
 
     // ==================== 超时检测 ====================
@@ -183,8 +171,7 @@ public interface AgentExecutionLogRepository extends JpaRepository<AgentExecutio
      */
     @Query("SELECT log FROM AgentExecutionLog log " +
             "WHERE log.session.id = :sessionId " +
-            "AND log.executionTimeMs > :thresholdMs " +
-            "AND log.isDelete = 0")
+            "AND log.executionTimeMs > :thresholdMs")
     List<AgentExecutionLog> findTimeoutLogsBySessionId(
             @Param("sessionId") UUID sessionId,
             @Param("thresholdMs") Integer thresholdMs);
@@ -201,19 +188,19 @@ public interface AgentExecutionLogRepository extends JpaRepository<AgentExecutio
     /**
      * 分页查询会话的日志
      */
-    Page<AgentExecutionLog> findBySessionIdAndIsDelete(UUID sessionId, Integer isDelete, Pageable pageable);
+    Page<AgentExecutionLog> findBySessionId(UUID sessionId, Pageable pageable);
 
     /**
      * 分页查询会话的日志 (默认)
      */
     default Page<AgentExecutionLog> findActiveBySessionId(UUID sessionId, Pageable pageable) {
-        return findBySessionIdAndIsDelete(sessionId, 0, pageable);
+        return findBySessionId(sessionId, pageable);
     }
 
     /**
      * 分页查询租户的所有日志
      */
-    Page<AgentExecutionLog> findByTenantIdAndIsDelete(Long tenantId, Integer isDelete, Pageable pageable);
+    Page<AgentExecutionLog> findByTenantId(Long tenantId, Pageable pageable);
 
     /**
      * 查询会话最后一次迭代的日志
@@ -221,8 +208,7 @@ public interface AgentExecutionLogRepository extends JpaRepository<AgentExecutio
     @Query("SELECT log FROM AgentExecutionLog log " +
             "WHERE log.session.id = :sessionId " +
             "AND log.iteration = (SELECT MAX(l.iteration) FROM AgentExecutionLog l " +
-            "                     WHERE l.session.id = :sessionId AND l.isDelete = 0) " +
-            "AND log.isDelete = 0 " +
+            "                     WHERE l.session.id = :sessionId) " +
             "ORDER BY log.phase")
     List<AgentExecutionLog> findLastIterationBySessionId(@Param("sessionId") UUID sessionId);
 }
