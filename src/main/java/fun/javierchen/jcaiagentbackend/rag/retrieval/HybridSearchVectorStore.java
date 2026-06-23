@@ -14,21 +14,21 @@ import java.util.List;
 public class HybridSearchVectorStore implements VectorStore {
 
     private final HybridRetriever hybridRetriever;
-    private final VectorStore studyFriendPGvectorStore;
+    private final VectorStore tenantSafeVectorStore;
 
     @Override
     public void add(List<Document> documents) {
-        studyFriendPGvectorStore.add(documents);
+        tenantSafeVectorStore.add(documents);
     }
 
     @Override
     public void delete(List<String> idList) {
-        studyFriendPGvectorStore.delete(idList);
+        tenantSafeVectorStore.delete(idList);
     }
 
     @Override
     public void delete(Filter.Expression filterExpression) {
-        studyFriendPGvectorStore.delete(filterExpression);
+        tenantSafeVectorStore.delete(filterExpression);
     }
 
     @Override

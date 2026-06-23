@@ -22,16 +22,16 @@ import java.util.concurrent.CompletableFuture;
 @Slf4j
 public class HybridRetriever {
 
-    private final VectorStore studyFriendPGvectorStore;
+    private final VectorStore tenantSafeVectorStore;
     private final EsKeywordSearchService esKeywordSearchService;
     private final RagTraceStore ragTraceStore;
     private final AgentMetrics agentMetrics;
 
-    public HybridRetriever(VectorStore studyFriendPGvectorStore,
+    public HybridRetriever(VectorStore tenantSafeVectorStore,
                            RagTraceStore ragTraceStore,
                            AgentMetrics agentMetrics,
                            @Autowired(required = false) EsKeywordSearchService esKeywordSearchService) {
-        this.studyFriendPGvectorStore = studyFriendPGvectorStore;
+        this.tenantSafeVectorStore = tenantSafeVectorStore;
         this.ragTraceStore = ragTraceStore;
         this.agentMetrics = agentMetrics;
         this.esKeywordSearchService = esKeywordSearchService;
@@ -132,7 +132,7 @@ public class HybridRetriever {
             shouldClear = true;
         }
         try {
-            return studyFriendPGvectorStore.similaritySearch(request);
+            return tenantSafeVectorStore.similaritySearch(request);
         } finally {
             if (shouldClear) {
                 TenantContextHolder.clear();
