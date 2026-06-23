@@ -59,7 +59,13 @@ public class VectorStoreService {
             doc.getMetadata().put("tenantId", tenantId.toString());
         });
 
-        tenantSafeVectorStore.add(documents);
+        // 异步线程中 TenantContextHolder（ThreadLocal）为空，需显式注入，与 similaritySearchByDocument 保持一致
+        fun.javierchen.jcaiagentbackend.common.TenantContextHolder.setTenantId(tenantId);
+        try {
+            tenantSafeVectorStore.add(documents);
+        } finally {
+            fun.javierchen.jcaiagentbackend.common.TenantContextHolder.clear();
+        }
         if (esKeywordSearchService != null) {
             try {
                 esKeywordSearchService.index(documents, documentId, tenantId);
