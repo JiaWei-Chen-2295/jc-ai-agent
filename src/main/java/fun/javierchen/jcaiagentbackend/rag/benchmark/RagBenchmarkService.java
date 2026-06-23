@@ -1,6 +1,6 @@
 package fun.javierchen.jcaiagentbackend.rag.benchmark;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import fun.javierchen.jcaiagentbackend.common.TenantContextHolder;
 import fun.javierchen.jcaiagentbackend.rag.benchmark.metrics.RetrievalMetrics;
 import fun.javierchen.jcaiagentbackend.rag.benchmark.model.*;

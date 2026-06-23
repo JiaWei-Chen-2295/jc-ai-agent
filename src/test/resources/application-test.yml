@@ -21,8 +21,6 @@ spring:
     username: ${JC_ES_USERNAME:elastic}
     password: ${JC_ES_PASSWORD:598puGN6}
   ai:
-    dashscope:
-      api-key: test-api-key
     mcp:
       client:
         streamable-http:

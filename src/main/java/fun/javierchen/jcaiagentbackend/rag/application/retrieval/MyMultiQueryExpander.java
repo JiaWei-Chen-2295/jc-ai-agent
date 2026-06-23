@@ -10,24 +10,31 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 多查询扩展
- */
 @Component
 public class MyMultiQueryExpander {
 
-    private final ChatClient.Builder chatClientBuilder;
+    private final AiClientFactory aiClientFactory;
+    private volatile ChatClient.Builder chatClientBuilder;
 
     public MyMultiQueryExpander(AiClientFactory aiClientFactory) {
-        chatClientBuilder = aiClientFactory.builder(AiScenes.RAG_MULTI_QUERY_EXPAND, null, Map.of());
+        this.aiClientFactory = aiClientFactory;
+    }
+
+    private ChatClient.Builder getChatClientBuilder() {
+        if (chatClientBuilder == null) {
+            synchronized (this) {
+                if (chatClientBuilder == null) {
+                    chatClientBuilder = aiClientFactory.builder(AiScenes.RAG_MULTI_QUERY_EXPAND, null, Map.of());
+                }
+            }
+        }
+        return chatClientBuilder;
     }
 
     public List<Query> expand(Query singleQuery) {
         MultiQueryExpander multiQueryExpander = MultiQueryExpander.builder()
-                .chatClientBuilder(chatClientBuilder)
-                // 节省资源
+                .chatClientBuilder(getChatClientBuilder())
                 .numberOfQueries(5)
-                // 保留原始语义
                 .includeOriginal(true)
                 .build();
         return multiQueryExpander.expand(singleQuery);

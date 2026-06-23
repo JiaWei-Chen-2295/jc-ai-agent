@@ -1,7 +1,7 @@
 package fun.javierchen.jcaiagentbackend.service.impl;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import fun.javierchen.jcaiagentbackend.app.StudyFriendSource;
 import fun.javierchen.jcaiagentbackend.app.AiScenes;
 import fun.javierchen.jcaiagentbackend.chat.model.entity.ChatMessage;
@@ -249,7 +249,7 @@ public class StudyFriendChatServiceImpl implements StudyFriendChatService {
         }
         try {
             return objectMapper.writeValueAsString(new ChatMessageMetadata(Boolean.TRUE.equals(webSearchUsed), sources));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.warn("Failed to serialize assistant chat metadata", e);
             return null;
         }

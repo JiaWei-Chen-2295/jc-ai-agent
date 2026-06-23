@@ -1,6 +1,6 @@
 package fun.javierchen.jcaiagentbackend.voice.ws;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import fun.javierchen.jcaiagentbackend.voice.config.VoiceProperties;
 import fun.javierchen.jcaiagentbackend.voice.config.VoiceSessionHandshakeInterceptor;
 import fun.javierchen.jcaiagentbackend.voice.model.ErrorPayload;

@@ -221,12 +221,12 @@ public class AiModelCatalog {
         if (!StringUtils.hasText(model.modelName())) {
             errors.add("模型缺少 model-name: " + model.modelId());
         }
-        if (model.enabled() && !"dashscope".equalsIgnoreCase(model.provider())) {
+        if (model.enabled()) {
             if (!StringUtils.hasText(model.baseUrl())) {
-                errors.add("OpenAI 兼容模型缺少 base-url: " + model.modelId());
+                errors.add("模型缺少 base-url: " + model.modelId());
             }
             if (!StringUtils.hasText(model.apiKeyEnv()) && !StringUtils.hasText(model.apiKeyEnc())) {
-                errors.add("OpenAI 兼容模型缺少 API Key 来源: " + model.modelId());
+                errors.add("模型缺少 API Key 来源: " + model.modelId());
             }
         }
     }

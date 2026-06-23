@@ -1,7 +1,7 @@
 package fun.javierchen.jcaiagentbackend.rag.vectorstore;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import fun.javierchen.jcaiagentbackend.common.TenantContextHolder;
 import fun.javierchen.jcaiagentbackend.common.ErrorCode;
 import fun.javierchen.jcaiagentbackend.exception.BusinessException;

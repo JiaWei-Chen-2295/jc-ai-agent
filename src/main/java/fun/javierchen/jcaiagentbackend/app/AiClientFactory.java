@@ -1,6 +1,5 @@
 package fun.javierchen.jcaiagentbackend.app;
 
-import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
@@ -36,12 +35,7 @@ public class AiClientFactory {
         AiModelDefinition model = aiModelCatalog.requireEnabledModel(modelId);
         ChatModel chatModel = chatModelRegistry.resolve(modelId);
         ChatClient.Builder builder = ChatClient.builder(chatModel);
-        // Spring AI 2.0: defaultOptions() requires ChatOptions.Builder
-        // For OpenAI-compatible models, use the builder directly
-        // For DashScope, options are set on the ChatModel via application.yml
-        if (!"dashscope".equalsIgnoreCase(model.provider())) {
-            builder.defaultOptions(buildOpenAiOptionsBuilder(model, scene));
-        }
+        builder.defaultOptions(buildOpenAiOptionsBuilder(model, scene));
         if (StringUtils.hasText(scene.getSystemPrompt())) {
             builder.defaultSystem(promptTemplateService.render(scene.getSystemPrompt(), promptParams));
         }

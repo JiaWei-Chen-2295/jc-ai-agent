@@ -110,12 +110,12 @@ public class AiModelAdminService {
     }
 
     private void validateRuntimeConfig(AiModelConfig model, boolean create) {
-        if (!Boolean.TRUE.equals(model.getEnabled()) || "dashscope".equalsIgnoreCase(model.getProvider())) {
+        if (!Boolean.TRUE.equals(model.getEnabled())) {
             return;
         }
         if (!StringUtils.hasText(model.getBaseUrl())) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR,
-                    "OpenAI 兼容模型缺少 baseUrl: " + model.getModelId());
+                    "模型缺少 baseUrl: " + model.getModelId());
         }
         if (!StringUtils.hasText(model.getApiKeyEnv()) && !StringUtils.hasText(model.getApiKeyEnc())) {
             String hint = create ? "创建时 apiKeyPlain 或 apiKeyEnv 必填" : "apiKeyPlain/apiKeyEnv/apiKeyEnc 不能同时为空";

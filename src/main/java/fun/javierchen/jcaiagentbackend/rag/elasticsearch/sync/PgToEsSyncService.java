@@ -1,7 +1,7 @@
 package fun.javierchen.jcaiagentbackend.rag.elasticsearch.sync;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import fun.javierchen.jcaiagentbackend.rag.elasticsearch.service.EsKeywordSearchService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

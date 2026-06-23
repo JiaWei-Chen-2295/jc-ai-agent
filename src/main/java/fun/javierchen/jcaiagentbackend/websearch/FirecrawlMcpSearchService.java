@@ -1,8 +1,8 @@
 package fun.javierchen.jcaiagentbackend.websearch;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import fun.javierchen.jcaiagentbackend.app.StudyFriendSource;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
@@ -189,7 +189,7 @@ public class FirecrawlMcpSearchService {
             }
             try {
                 payload = objectMapper.readValue(trimmed, Object.class);
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 return List.of();
             }
         }

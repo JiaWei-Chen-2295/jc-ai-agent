@@ -1,8 +1,8 @@
 package fun.javierchen.jcaiagentbackend.agent.quiz.tools;
 
 import fun.javierchen.jcaiagentbackend.agent.quiz.core.ToolResult;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import fun.javierchen.jcaiagentbackend.app.AiClientFactory;
 import fun.javierchen.jcaiagentbackend.app.AiScenes;
 import fun.javierchen.jcaiagentbackend.model.entity.enums.QuestionType;

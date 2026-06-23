@@ -9,25 +9,32 @@ import org.springframework.stereotype.Component;
 
 import java.util.Map;
 
-/**
- * 查询重写器
- * 修改用户的提示词使其输出效果更好
- */
 @Component
 public class QueryRewriter {
 
-    private final QueryTransformer queryTransformer;
+    private final AiClientFactory aiClientFactory;
+    private volatile QueryTransformer queryTransformer;
 
     public QueryRewriter(AiClientFactory aiClientFactory) {
-        queryTransformer = RewriteQueryTransformer.builder().chatClientBuilder(
-                        aiClientFactory.builder(AiScenes.RAG_QUERY_REWRITE, null, Map.of())
-                )
-                .build();
+        this.aiClientFactory = aiClientFactory;
+    }
+
+    private QueryTransformer getQueryTransformer() {
+        if (queryTransformer == null) {
+            synchronized (this) {
+                if (queryTransformer == null) {
+                    queryTransformer = RewriteQueryTransformer.builder()
+                            .chatClientBuilder(aiClientFactory.builder(AiScenes.RAG_QUERY_REWRITE, null, Map.of()))
+                            .build();
+                }
+            }
+        }
+        return queryTransformer;
     }
 
     public String rewrite(String prompt) {
         Query query = new Query(prompt);
-        Query transformedQuery = queryTransformer.transform(query);
+        Query transformedQuery = getQueryTransformer().transform(query);
         return transformedQuery.text();
     }
 }

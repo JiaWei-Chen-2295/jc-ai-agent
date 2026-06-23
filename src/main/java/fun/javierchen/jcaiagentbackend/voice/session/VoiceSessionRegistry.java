@@ -1,6 +1,6 @@
 package fun.javierchen.jcaiagentbackend.voice.session;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import fun.javierchen.jcaiagentbackend.exception.BusinessException;
 import fun.javierchen.jcaiagentbackend.common.ErrorCode;
 import fun.javierchen.jcaiagentbackend.voice.config.VoiceProperties;

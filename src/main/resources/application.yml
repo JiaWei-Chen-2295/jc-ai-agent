@@ -9,15 +9,6 @@ spring:
         enabled: false
       embedding:
         enabled: false
-    dashscope:
-      api-key: ${JC_AI_AGENT_API_KEY}
-      chat:
-        options:
-          model: qwen3-max-2026-01-23
-      embedding:
-        options:
-#          默认 维度为 1536
-          model: text-embedding-v2
     mcp:
       client:
         request-timeout: 60s
@@ -69,6 +60,10 @@ jc-ai-agent:
   api_key: ${JC_AI_AGENT_API_KEY}
   email_account: ${JC_AI_AGENT_EMAIL_USERNAME}
   email_password: ${JC_AI_AGENT_EMAIL_PASSWORD}
+  embedding:
+    base-url: https://dashscope.aliyuncs.com/compatible-mode
+    api-key: ${JC_AI_AGENT_API_KEY}
+    model: text-embedding-v2
   ai:
     default-model-id: qwen3-max
     models:
@@ -77,6 +72,8 @@ jc-ai-agent:
         model-name: qwen3-max-2026-01-23
         display-name: 通义千问3 Max
         description: 阿里云百炼旗舰推理模型，擅长复杂任务
+        base-url: https://dashscope.aliyuncs.com/compatible-mode
+        api-key-env: JC_AI_AGENT_API_KEY
         enabled: true
         sort-order: 1
         temperature: 0.7

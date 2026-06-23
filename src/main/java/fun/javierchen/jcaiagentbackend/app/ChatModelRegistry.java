@@ -10,7 +10,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -20,10 +19,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * 模型注册中心：根据 modelId 解析并返回对应的 {@link ChatModel} 实例。
  *
- * <ul>
- *   <li>DashScope 原生模型 —— 直接返回 Spring Boot 自动装配的 {@code dashscopeChatModel} Bean</li>
- *   <li>OpenAI 兼容模型（DeepSeek / GPT / Kimi / GLM 等）—— 根据合并后的运行时目录动态创建 {@link OpenAiChatModel}</li>
- * </ul>
+ * <p>所有模型（含 DashScope）统一通过 OpenAI 兼容端点创建 {@link OpenAiChatModel}，
+ * DashScope 使用 {@code https://dashscope.aliyuncs.com/compatible-mode}。</p>
  *
  * 解析结果缓存在内存中；配置热更新后由事件监听清理对应缓存。
  */
@@ -34,7 +31,6 @@ public class ChatModelRegistry {
     /** 当用户未指定模型时使用的默认模型 ID */
     public static final String DEFAULT_MODEL_ID = "qwen3-max";
 
-    private final ChatModel dashscopeChatModel;
     private final AiModelCatalog aiModelCatalog;
     private final ObservationRegistry observationRegistry;
     private final ApiKeyEncryptor apiKeyEncryptor;
@@ -43,11 +39,9 @@ public class ChatModelRegistry {
     private final ConcurrentHashMap<String, ChatModel> modelCache = new ConcurrentHashMap<>();
 
     public ChatModelRegistry(
-            @Qualifier("dashScopeChatModel") ChatModel dashscopeChatModel,
             AiModelCatalog aiModelCatalog,
             ObservationRegistry observationRegistry,
             ApiKeyEncryptor apiKeyEncryptor) {
-        this.dashscopeChatModel = dashscopeChatModel;
         this.aiModelCatalog = aiModelCatalog;
         this.observationRegistry = observationRegistry;
         this.apiKeyEncryptor = apiKeyEncryptor;
@@ -87,32 +81,21 @@ public class ChatModelRegistry {
     private ChatModel createChatModel(String modelId) {
         AiModelDefinition config = aiModelCatalog.requireEnabledModel(modelId);
 
-        if ("dashscope".equalsIgnoreCase(config.provider())) {
-            // DashScope 原生：直接复用自动装配实例，API Key 由 application.yml 管理
-            log.debug("ChatModelRegistry: resolving '{}' → native DashScope model", modelId);
-            return dashscopeChatModel;
-        }
-
-        // OpenAI 兼容提供商：动态创建 OpenAiChatModel
-        return createOpenAiCompatibleModel(modelId, config);
-    }
-
-    private ChatModel createOpenAiCompatibleModel(String modelId, AiModelDefinition config) {
         if (!StringUtils.hasText(config.baseUrl())) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR,
-                    "OpenAI 兼容模型缺少 base_url: " + modelId);
+                    "模型缺少 base_url: " + modelId);
         }
         String apiKey = resolveApiKey(config);
         if (!StringUtils.hasText(apiKey)) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR,
-                    "OpenAI 兼容模型缺少 API Key: " + modelId);
+                    "模型缺少 API Key: " + modelId);
         }
 
-        // Spring AI 2.0 使用官方 OpenAI Java SDK 的 OpenAIClient 替代了旧的 OpenAiApi
-        // baseUrl 不含版本路径（如 https://api.deepseek.com）
-        // 参考：https://docs.spring.io/spring-ai/reference/api/chat/openai-chat.html
+        String baseUrl = OpenAiCompatibleEndpoints.resolveBaseUrl(
+                config.baseUrl(), config.completionsPath());
+
         OpenAIClient openAiClient = OpenAIOkHttpClient.builder()
-                .baseUrl(config.baseUrl())
+                .baseUrl(baseUrl)
                 .apiKey(apiKey)
                 .timeout(Duration.ofSeconds(60))
                 .build();
@@ -131,10 +114,11 @@ public class ChatModelRegistry {
 
         OpenAiChatOptions options = optionsBuilder.build();
 
-        log.info("ChatModelRegistry: creating OpenAI-compatible model '{}' provider='{}' baseUrl='{}'",
-                modelId, config.provider(), config.baseUrl());
+        log.info("ChatModelRegistry: creating model '{}' provider='{}' baseUrl='{}' completionsPath='{}'",
+                modelId, config.provider(), baseUrl, config.completionsPath());
         return OpenAiChatModel.builder()
                 .openAiClient(openAiClient)
+                .openAiClientAsync(openAiClient.async())
                 .options(options)
                 .observationRegistry(observationRegistry)
                 .build();
