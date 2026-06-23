@@ -24,14 +24,14 @@ import java.util.List;
 @Slf4j
 public class VectorStoreService {
 
-    private final VectorStore studyFriendPGvectorStore;
+    private final VectorStore tenantSafeVectorStore;
     private final EsKeywordSearchService esKeywordSearchService;
     private final JdbcTemplate jdbcTemplate;
 
-    public VectorStoreService(VectorStore studyFriendPGvectorStore,
+    public VectorStoreService(VectorStore tenantSafeVectorStore,
                               JdbcTemplate jdbcTemplate,
                               @Autowired(required = false) EsKeywordSearchService esKeywordSearchService) {
-        this.studyFriendPGvectorStore = studyFriendPGvectorStore;
+        this.tenantSafeVectorStore = tenantSafeVectorStore;
         this.jdbcTemplate = jdbcTemplate;
         this.esKeywordSearchService = esKeywordSearchService;
     }
@@ -59,7 +59,7 @@ public class VectorStoreService {
             doc.getMetadata().put("tenantId", tenantId.toString());
         });
 
-        studyFriendPGvectorStore.add(documents);
+        tenantSafeVectorStore.add(documents);
         if (esKeywordSearchService != null) {
             try {
                 esKeywordSearchService.index(documents, documentId, tenantId);
@@ -157,7 +157,7 @@ public class VectorStoreService {
                 .query(query)
                 .topK(topK)
                 .build();
-        return studyFriendPGvectorStore.similaritySearch(searchRequest);
+        return tenantSafeVectorStore.similaritySearch(searchRequest);
     }
 
     /**
@@ -182,7 +182,7 @@ public class VectorStoreService {
 
         try {
             fun.javierchen.jcaiagentbackend.common.TenantContextHolder.setTenantId(tenantId);
-            return studyFriendPGvectorStore.similaritySearch(searchRequest);
+            return tenantSafeVectorStore.similaritySearch(searchRequest);
         } finally {
             fun.javierchen.jcaiagentbackend.common.TenantContextHolder.clear();
         }

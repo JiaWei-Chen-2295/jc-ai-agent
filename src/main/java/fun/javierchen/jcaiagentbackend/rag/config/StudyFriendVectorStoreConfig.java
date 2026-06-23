@@ -8,6 +8,7 @@ import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.vectorstore.SimpleVectorStore;
 import org.springframework.ai.vectorstore.VectorStore;
+import fun.javierchen.jcaiagentbackend.rag.vectorstore.TenantSafeVectorStore;
 import fun.javierchen.jcaiagentbackend.rag.vectorstore.TenantVectorStore;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.context.annotation.Bean;
@@ -53,15 +54,25 @@ public class StudyFriendVectorStoreConfig {
     }
 
     /**
-     * PGVector 存储配置
+     * 底层 PGVector 存储（原始实现，直接操作 DB）
      * 使用 @Lazy 确保只在首次使用时初始化，避免启动时调用 Embedding API 导致启动慢
      */
     @Bean
-    public VectorStore studyFriendPGvectorStore(JdbcTemplate jdbcTemplate,
-                                                EmbeddingModel dashscopeEmbeddingModel,
-                                                ObjectMapper objectMapper) {
+    public TenantVectorStore studyFriendPGvectorStore(JdbcTemplate jdbcTemplate,
+                                                      EmbeddingModel dashscopeEmbeddingModel,
+                                                      ObjectMapper objectMapper) {
         log.info("初始化多租户 PGVector 存储: tableName={}", indexName);
         return new TenantVectorStore(jdbcTemplate, dashscopeEmbeddingModel, objectMapper, indexName);
+    }
+
+    /**
+     * 租户安全向量存储（装饰器，自动注入 tenantId）
+     * 所有业务代码应注入此 Bean，防止遗漏 tenantId 导致数据泄露
+     */
+    @Bean
+    public VectorStore tenantSafeVectorStore(TenantVectorStore studyFriendPGvectorStore) {
+        log.info("初始化租户安全向量存储装饰器");
+        return new TenantSafeVectorStore(studyFriendPGvectorStore);
     }
 
 }
